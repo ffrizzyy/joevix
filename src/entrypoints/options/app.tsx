@@ -1,28 +1,35 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { JSX } from 'preact';
+import type { ComponentType, JSX } from 'preact';
 import { browser } from 'wxt/browser';
-import { t, type MessageKey } from '../../core/i18n';
+import { t } from '../../core/i18n';
 import type { Settings, SiteConfig, Theme } from '../../core/model';
 import { downloadJson, send } from '../../ui/api';
+import {
+  IconAlert,
+  IconCheck,
+  IconDownload,
+  IconDuplicate,
+  IconGlobe,
+  IconInfo,
+  IconMark,
+  IconPalette,
+  IconPencil,
+  IconPlus,
+  IconShield,
+  IconTrash,
+  IconUpload,
+} from '../../ui/icons';
 import { themeLabel } from '../../ui/theme-name';
 import { ThemeEditor, draftFromTheme, draftToTheme, type Draft } from './theme-editor';
 
 type TabKey = 'themes' | 'sites' | 'data' | 'about';
 type Notice = { kind: 'info' | 'success' | 'error'; text: string };
 
-const MODE_LABELS: Record<Theme['mode'], MessageKey> = {
-  light: 'modeLight',
-  dark: 'modeDark',
-  sepia: 'modeSepia',
-  contrast: 'modeContrast',
-  custom: 'modeCustom',
-};
-
-const TABS: Array<{ key: TabKey; label: () => string }> = [
-  { key: 'themes', label: () => t('tabThemes') },
-  { key: 'sites', label: () => t('tabSites') },
-  { key: 'data', label: () => t('tabData') },
-  { key: 'about', label: () => t('tabAbout') },
+const TABS: Array<{ key: TabKey; label: () => string; Icon: ComponentType<{ size?: number }> }> = [
+  { key: 'themes', label: () => t('tabThemes'), Icon: IconPalette },
+  { key: 'sites', label: () => t('tabSites'), Icon: IconGlobe },
+  { key: 'data', label: () => t('tabData'), Icon: IconShield },
+  { key: 'about', label: () => t('tabAbout'), Icon: IconInfo },
 ];
 
 function initialTab(): TabKey {
@@ -266,34 +273,57 @@ export function App() {
   return (
     <main class="page">
       <header class="masthead">
-        <h1>{t('optionsTitle')}</h1>
-        <p class="muted">
-          {themes.length} {t('themeCount')} · {sites.length} {t('siteCount')}
-        </p>
+        <div class="brandline">
+          <IconMark size={36} />
+          <h1>{t('optionsTitle')}</h1>
+        </div>
+        <div class="counts">
+          <span class="chip" title={`${themes.length} ${t('themeCount')}`}>
+            <IconPalette size={13} />
+            <span>{themes.length}</span>
+            <span class="sr-only">{t('themeCount')}</span>
+          </span>
+          <span class="chip" title={`${sites.length} ${t('siteCount')}`}>
+            <IconGlobe size={13} />
+            <span>{sites.length}</span>
+            <span class="sr-only">{t('siteCount')}</span>
+          </span>
+        </div>
       </header>
 
       <nav class="tabs" role="tablist" aria-label={t('optionsTitle')}>
-        {TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            id={`tab-${item.key}`}
-            aria-selected={tab === item.key}
-            aria-controls={`panel-${item.key}`}
-            tabIndex={tab === item.key ? 0 : -1}
-            class="tab"
-            onClick={() => setTab(item.key)}
-            onKeyDown={onTabKeyDown}
-          >
-            {item.label()}
-          </button>
-        ))}
+        {TABS.map((item) => {
+          const TabIcon = item.Icon;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              id={`tab-${item.key}`}
+              aria-selected={tab === item.key}
+              aria-controls={`panel-${item.key}`}
+              tabIndex={tab === item.key ? 0 : -1}
+              class="tab"
+              onClick={() => setTab(item.key)}
+              onKeyDown={onTabKeyDown}
+            >
+              <TabIcon size={15} />
+              <span>{item.label()}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {notice ? (
         <p class={`notice notice-${notice.kind}`} role="status">
-          {notice.text}
+          {notice.kind === 'success' ? (
+            <IconCheck size={14} />
+          ) : notice.kind === 'info' ? (
+            <IconInfo size={14} />
+          ) : (
+            <IconAlert size={14} />
+          )}
+          <span>{notice.text}</span>
         </p>
       ) : null}
 
@@ -314,8 +344,14 @@ export function App() {
             <>
               <div class="row">
                 <h2 class="section-title tight">{t('builtInThemes')}</h2>
-                <button type="button" class="btn btn-primary" onClick={() => startNew()}>
-                  {t('newTheme')}
+                <button
+                  type="button"
+                  class="btn btn-primary btn-square"
+                  aria-label={t('newTheme')}
+                  title={t('newTheme')}
+                  onClick={() => startNew()}
+                >
+                  <IconPlus size={16} />
                 </button>
               </div>
 
@@ -323,14 +359,21 @@ export function App() {
                 {builtins.map((theme) => (
                   <article class="card theme-card" key={theme.id}>
                     <ThemeSwatch theme={theme} />
-                    <h3 class="card-title">{themeLabel(theme)}</h3>
-                    <p class="meta">
-                      {t(MODE_LABELS[theme.mode])} · {t('readOnlyTheme')}
-                    </p>
-                    <div class="card-actions">
-                      <button type="button" class="btn btn-quiet" onClick={() => startNew(theme)}>
-                        {t('duplicate')}
-                      </button>
+                    <div class="card-heading">
+                      <div class="card-meta-text">
+                        <h3 class="card-title">{themeLabel(theme)}</h3>
+                      </div>
+                      <div class="card-actions">
+                        <button
+                          type="button"
+                          class="btn btn-quiet btn-square"
+                          aria-label={`${t('duplicate')}: ${themeLabel(theme)}`}
+                          title={t('duplicate')}
+                          onClick={() => startNew(theme)}
+                        >
+                          <IconDuplicate size={15} />
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -338,33 +381,54 @@ export function App() {
 
               <h2 class="section-title">{t('yourThemes')}</h2>
               {custom.length === 0 ? (
-                <p class="muted">{t('noCustomThemes')}</p>
+                <p class="muted empty-note">{t('noCustomThemes')}</p>
               ) : (
                 <div class="theme-grid">
                   {custom.map((theme) => (
                     <article class="card theme-card" key={theme.id}>
                       <ThemeSwatch theme={theme} />
-                      <h3 class="card-title">{theme.name}</h3>
-                      <p class="meta">{theme.font.sizePx}px</p>
-                      <div class="card-actions">
-                        <button
-                          type="button"
-                          class="btn btn-quiet"
-                          onClick={() => startEdit(theme)}
-                        >
-                          {t('edit')}
-                        </button>
-                        <button type="button" class="btn btn-quiet" onClick={() => startNew(theme)}>
-                          {t('duplicate')}
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-quiet btn-danger"
-                          disabled={busy}
-                          onClick={() => void removeTheme(theme.id)}
-                        >
-                          {t('delete')}
-                        </button>
+                      <div class="card-heading">
+                        <div class="card-meta-text">
+                          <h3 class="card-title">{theme.name}</h3>
+                          <p class="meta">
+                            <span
+                              class="mode-dot"
+                              aria-hidden="true"
+                              style={{ background: theme.colors.accent }}
+                            />
+                            {theme.font.sizePx}px
+                          </p>
+                        </div>
+                        <div class="card-actions">
+                          <button
+                            type="button"
+                            class="btn btn-quiet btn-square"
+                            aria-label={`${t('edit')}: ${theme.name}`}
+                            title={t('edit')}
+                            onClick={() => startEdit(theme)}
+                          >
+                            <IconPencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-quiet btn-square"
+                            aria-label={`${t('duplicate')}: ${theme.name}`}
+                            title={t('duplicate')}
+                            onClick={() => startNew(theme)}
+                          >
+                            <IconDuplicate size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-quiet btn-square btn-danger"
+                            aria-label={`${t('delete')}: ${theme.name}`}
+                            title={t('delete')}
+                            disabled={busy}
+                            onClick={() => void removeTheme(theme.id)}
+                          >
+                            <IconTrash size={15} />
+                          </button>
+                        </div>
                       </div>
                     </article>
                   ))}
@@ -377,10 +441,10 @@ export function App() {
 
       {tab === 'sites' ? (
         <section id="panel-sites" role="tabpanel" aria-labelledby="tab-sites" class="panel">
-          <div class="row">
+          <div class="card row-card">
             <div>
-              <h2 class="section-title tight">{t('globalOff')}</h2>
-              <p class="muted small-note">{t('globalOffHint')}</p>
+              <h2 class="card-title">{t('globalOff')}</h2>
+              <p class="meta">{t('globalOffHint')}</p>
             </div>
             <button
               type="button"
@@ -398,43 +462,56 @@ export function App() {
           </div>
 
           <h2 class="section-title">{t('sitesTitle')}</h2>
-          {sites.length === 0 ? <p class="muted">{t('sitesEmpty')}</p> : null}
-          <ul class="list">
-            {sites.map((site) => (
-              <li class="list-row" key={site.siteId}>
-                <span class="site-name">{site.siteId}</span>
-                <span class={`tag ${site.enabled ? 'tag-on' : 'tag-off'}`}>
-                  {site.enabled ? t('siteEnabled') : t('siteDisabled')}
-                </span>
-                <button
-                  type="button"
-                  class="btn btn-quiet"
-                  disabled={busy}
-                  onClick={() => void deleteSite(site.siteId)}
-                >
-                  {t('deleteData')}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {sites.length === 0 ? <p class="muted empty-note">{t('sitesEmpty')}</p> : null}
+          {sites.length > 0 ? (
+            <ul class="list">
+              {sites.map((site) => (
+                <li class="list-row" key={site.siteId}>
+                  <span class="site-badge" aria-hidden="true">
+                    <IconGlobe size={15} />
+                  </span>
+                  <span class="site-name">{site.siteId}</span>
+                  <span class={`tag ${site.enabled ? 'tag-on' : 'tag-off'}`}>
+                    <span class="tag-dot" aria-hidden="true" />
+                    {site.enabled ? t('siteEnabled') : t('siteDisabled')}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-quiet btn-square btn-danger"
+                    aria-label={`${t('deleteData')}: ${site.siteId}`}
+                    title={t('deleteData')}
+                    disabled={busy}
+                    onClick={() => void deleteSite(site.siteId)}
+                  >
+                    <IconTrash size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </section>
       ) : null}
 
       {tab === 'data' ? (
         <section id="panel-data" role="tabpanel" aria-labelledby="tab-data" class="panel">
           <div class="card">
-            <h2 class="section-title tight">{t('privacyTitle')}</h2>
+            <div class="section-head">
+              <h2 class="card-title">{t('privacyTitle')}</h2>
+              <IconShield size={18} />
+            </div>
             <p>{t('privacyBody')}</p>
             <p class="mono muted">{t('privacyKeys')}</p>
           </div>
 
           <div class="actions">
             <button type="button" class="btn" disabled={busy} onClick={() => void exportData()}>
+              <IconDownload size={15} />
               {t('exportData')}
             </button>
 
             <label class="btn file-btn">
-              {t('importData')}
+              <IconUpload size={15} />
+              <span>{t('importData')}</span>
               <input
                 type="file"
                 accept=".json,application/json"
@@ -449,6 +526,7 @@ export function App() {
               disabled={busy}
               onClick={() => void deleteAll()}
             >
+              <IconTrash size={15} />
               {t('deleteAll')}
             </button>
           </div>
@@ -457,10 +535,18 @@ export function App() {
 
       {tab === 'about' ? (
         <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="panel">
-          <p>{t('aboutBody')}</p>
-          <p class="muted">
-            {t('version')} {browser.runtime.getManifest().version}
-          </p>
+          <div class="card">
+            <div class="section-head">
+              <div class="about-brand">
+                <IconMark size={30} />
+                <h2 class="card-title">{t('appName')}</h2>
+              </div>
+              <span class="chip" title={`${t('version')} ${browser.runtime.getManifest().version}`}>
+                v{browser.runtime.getManifest().version}
+              </span>
+            </div>
+            <p>{t('aboutBody')}</p>
+          </div>
         </section>
       ) : null}
     </main>

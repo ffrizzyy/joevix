@@ -3,6 +3,22 @@ import { browser } from 'wxt/browser';
 import { t } from '../../core/i18n';
 import type { Diagnostics, SiteState } from '../../core/messaging';
 import { activeTab, copyText, openOptions, send } from '../../ui/api';
+import {
+  IconAlert,
+  IconCheck,
+  IconDuplicate,
+  IconGear,
+  IconInfo,
+  IconLayout,
+  IconMark,
+  IconMinus,
+  IconPalette,
+  IconPlus,
+  IconPower,
+  IconReset,
+  IconShield,
+  IconX,
+} from '../../ui/icons';
 import { themeLabel } from '../../ui/theme-name';
 
 type Phase = 'loading' | 'unsupported' | 'ready';
@@ -189,13 +205,19 @@ export function App() {
 
   const onboarding = phase === 'ready' && state !== null && !state.settings.onboarded;
   const welcomeThemes = state ? state.themes.filter((theme) => theme.builtin).slice(0, 3) : [];
+  const totalSections = state?.sections ? state.sections.found + state.sections.missing : 0;
 
   return (
     <main class="app">
       <header class="header">
-        <div>
-          <h1 class="brand">{t('appName')}</h1>
-          <p class="host">{hostLabel(url)}</p>
+        <div class="identity">
+          <span class="mark">
+            <IconMark size={34} />
+          </span>
+          <div class="identity-text">
+            <h1 class="brand">{t('appName')}</h1>
+            <p class="host">{hostLabel(url)}</p>
+          </div>
         </div>
         {phase === 'ready' && state ? (
           <button
@@ -218,7 +240,7 @@ export function App() {
       {phase === 'loading' ? <p class="muted pad">{t('loading')}</p> : null}
 
       {phase === 'unsupported' ? (
-        <section class="section">
+        <section class="empty">
           <h2 class="heading">{t('unsupportedTitle')}</h2>
           <p class="muted">{t('unsupportedBody')}</p>
         </section>
@@ -227,31 +249,47 @@ export function App() {
       {phase === 'ready' && state ? (
         <>
           {notice ? (
-            <p class={`notice notice-${notice.kind}`} role="status">
-              {notice.text}
+            <p class={`notice notice-${notice.kind} banner`} role="status">
+              {notice.kind === 'info' ? <IconInfo size={14} /> : <IconAlert size={14} />}
+              <span>{notice.text}</span>
             </p>
           ) : null}
 
           {!state.config.enabled ? (
-            <section class="section enable">
-              <p class="enable-text">{t('offOnThisSite')}</p>
-              <button
-                type="button"
-                class="btn btn-primary"
-                disabled={busy}
-                onClick={() => void toggleSite()}
-              >
-                {t('enableSite')}
-              </button>
+            <section class="section">
+              <div class="enable">
+                <p class="enable-text">{t('offOnThisSite')}</p>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => void toggleSite()}
+                >
+                  <IconPower size={15} />
+                  {t('enableSite')}
+                </button>
+              </div>
             </section>
           ) : null}
 
           {onboarding ? (
             <section class="section welcome" aria-labelledby="welcome-title">
-              <h2 id="welcome-title" class="heading">
-                {t('welcomeTitle')}
-              </h2>
-              <p class="hint">{t('welcomeBody')}</p>
+              <div class="section-head">
+                <h2 id="welcome-title" class="heading">
+                  {t('welcomeTitle')}
+                </h2>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  aria-label={t('welcomeSkip')}
+                  title={t('welcomeSkip')}
+                  disabled={busy}
+                  onClick={() => void completeWelcome(null)}
+                >
+                  <IconX size={15} />
+                </button>
+              </div>
+              <p class="hint welcome-hint">{t('welcomeBody')}</p>
               <div class="themes">
                 {welcomeThemes.map((theme) => (
                   <ThemeTile
@@ -264,20 +302,23 @@ export function App() {
                   />
                 ))}
               </div>
-              <button
-                type="button"
-                class="link small"
-                disabled={busy}
-                onClick={() => void completeWelcome(null)}
-              >
-                {t('welcomeSkip')}
-              </button>
             </section>
           ) : (
             <section class="section" aria-labelledby="theme-label">
-              <h2 id="theme-label" class="label">
-                {t('theme')}
-              </h2>
+              <div class="section-head">
+                <h2 id="theme-label" class="label">
+                  {t('theme')}
+                </h2>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  aria-label={t('manageThemes')}
+                  title={t('manageThemes')}
+                  onClick={() => void openOptions('themes')}
+                >
+                  <IconPalette size={15} />
+                </button>
+              </div>
               <div class="themes">
                 <ThemeTile
                   name={t('systemTheme')}
@@ -296,44 +337,48 @@ export function App() {
                     onSelect={() => void chooseTheme(theme.id)}
                   />
                 ))}
-                <button type="button" class="theme" onClick={() => void openOptions('themes')}>
-                  <span class="swatch swatch-add" aria-hidden="true">
-                    +
-                  </span>
-                  <span class="theme-name">{t('customTheme')}</span>
+                <button
+                  type="button"
+                  class="theme theme-add"
+                  aria-label={t('customTheme')}
+                  title={t('customTheme')}
+                  onClick={() => void openOptions('themes')}
+                >
+                  <IconPlus size={16} />
                 </button>
               </div>
-              <button type="button" class="link small" onClick={() => void openOptions('themes')}>
-                {t('manageThemes')}
-              </button>
             </section>
           )}
 
           <section class="section" aria-labelledby="size-label">
-            <h2 id="size-label" class="label">
-              {t('textSize')}
-            </h2>
-            <div class="size-row">
+            <div class="section-head">
+              <h2 id="size-label" class="label">
+                {t('textSize')}
+              </h2>
+            </div>
+            <div class="stepper">
               <button
                 type="button"
-                class="btn btn-icon"
-                aria-label={`${t('decreaseText')}: A−`}
+                class="icon-btn"
+                aria-label={t('decreaseText')}
+                title={t('decreaseText')}
                 disabled={busy || !state.config.enabled}
                 onClick={() => void changeSize(-1)}
               >
-                A−
+                <IconMinus size={15} />
               </button>
               <span class="size-value" aria-live="polite">
                 {state.config.fontSizePx ?? 18}px
               </span>
               <button
                 type="button"
-                class="btn btn-icon"
-                aria-label={`${t('increaseText')}: A+`}
+                class="icon-btn"
+                aria-label={t('increaseText')}
+                title={t('increaseText')}
                 disabled={busy || !state.config.enabled}
                 onClick={() => void changeSize(1)}
               >
-                A+
+                <IconPlus size={15} />
               </button>
             </div>
           </section>
@@ -341,7 +386,7 @@ export function App() {
           <section class="section actions">
             <button
               type="button"
-              class="btn"
+              class="btn btn-primary"
               disabled={busy || !state.config.enabled || !state.adapterAvailable}
               title={
                 !state.config.enabled
@@ -350,39 +395,69 @@ export function App() {
                     ? t('editLayout')
                     : t('editUnavailable')
               }
-              aria-describedby="edit-hint"
               onClick={() => void startEdit()}
             >
+              <IconLayout size={15} />
               {t('editLayout')}
             </button>
-            <button type="button" class="btn" disabled={busy} onClick={() => void resetSite()}>
-              {t('resetSite')}
+            <button
+              type="button"
+              class="btn btn-square"
+              aria-label={t('resetSite')}
+              title={t('resetSite')}
+              disabled={busy}
+              onClick={() => void resetSite()}
+            >
+              <IconReset size={16} />
             </button>
-            <p id="edit-hint" class="hint">
-              {!state.config.enabled
-                ? t('editNeedsEnabled')
-                : state.adapterAvailable
-                  ? state.sections
-                    ? `${state.sections.found} of ${
-                        state.sections.found + state.sections.missing
-                      } ${t('sectionsFound')}`
-                    : t('adapterReload')
-                  : t('editUnavailable')}
-            </p>
-            {state.adapterAvailable && state.sections && state.sections.missing > 0 ? (
-              <p class="hint hint-warn">{t('sectionsMissing')}</p>
+            {state.config.enabled && state.adapterAvailable && state.sections ? (
+              <p class={state.sections.missing > 0 ? 'status-chip warn' : 'status-chip'}>
+                {state.sections.missing > 0 ? <IconAlert size={12} /> : <IconCheck size={12} />}
+                <span aria-hidden="true">
+                  {state.sections.found}/{totalSections}
+                </span>
+                <span class="sr-only">
+                  {state.sections.missing > 0
+                    ? t('sectionsMissing')
+                    : `${state.sections.found} of ${totalSections} ${t('sectionsFound')}`}
+                </span>
+              </p>
+            ) : null}
+            {state.config.enabled && state.adapterAvailable && !state.sections ? (
+              <p class="hint hint-span">{t('adapterReload')}</p>
+            ) : null}
+            {state.config.enabled && !state.adapterAvailable ? (
+              <p class="hint hint-span">{t('editUnavailable')}</p>
             ) : null}
           </section>
 
           <footer class="footer">
-            <button type="button" class="link" onClick={() => void openOptions()}>
-              {t('settings')}
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label={t('settings')}
+              title={t('settings')}
+              onClick={() => void openOptions()}
+            >
+              <IconGear size={17} />
             </button>
-            <button type="button" class="link" onClick={() => void openOptions('privacy')}>
-              {t('privacy')}
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label={t('privacy')}
+              title={t('privacy')}
+              onClick={() => void openOptions('privacy')}
+            >
+              <IconShield size={17} />
             </button>
-            <button type="button" class="link" onClick={() => void copyDiagnostics()}>
-              {t('copyDiagnostics')}
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label={t('copyDiagnostics')}
+              title={t('copyDiagnostics')}
+              onClick={() => void copyDiagnostics()}
+            >
+              <IconDuplicate size={17} />
             </button>
           </footer>
         </>
@@ -417,6 +492,7 @@ function ThemeTile(props: {
       type="button"
       class="theme"
       aria-pressed={props.selected}
+      title={props.name}
       disabled={props.disabled}
       onClick={props.onSelect}
     >
@@ -424,6 +500,11 @@ function ThemeTile(props: {
         {props.colors.map((color, index) => (
           <span key={index} style={{ background: color }} />
         ))}
+        {props.selected ? (
+          <span class="check-badge">
+            <IconCheck size={11} />
+          </span>
+        ) : null}
       </span>
       <span class="theme-name">{props.name}</span>
     </button>

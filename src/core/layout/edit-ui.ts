@@ -52,24 +52,26 @@ const CSS = `
   z-index: 2147483647;
   color-scheme: light dark;
   --jv-bg: #ffffff;
-  --jv-text: #1b1a17;
-  --jv-muted: #6b6a66;
-  --jv-border: #d9d7d0;
-  --jv-accent: #2f6f4f;
-  --jv-surface: #f4f3ef;
+  --jv-text: #1a2127;
+  --jv-muted: #5b6873;
+  --jv-border: #d5dde2;
+  --jv-accent: #2b6b5c;
+  --jv-danger: #b3321f;
+  --jv-surface: #e9eef1;
   --jv-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   font-size: 13px;
   line-height: 1.4;
 }
 @media (prefers-color-scheme: dark) {
   :host {
-    --jv-bg: #1c1b19;
-    --jv-text: #ededea;
-    --jv-muted: #a5a29a;
-    --jv-border: #3a3833;
-    --jv-accent: #8fd0ab;
-    --jv-surface: #262521;
+    --jv-bg: #272f36;
+    --jv-text: #d7dee2;
+    --jv-muted: #93a1ad;
+    --jv-border: #323b43;
+    --jv-accent: #7fb6a6;
+    --jv-danger: #e8897d;
+    --jv-surface: #2d3640;
   }
 }
 .bar {
@@ -81,7 +83,7 @@ const CSS = `
   background: var(--jv-bg);
   color: var(--jv-text);
   border: 1px solid var(--jv-border);
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
 }
 .title { font-weight: 600; margin-right: 4px; }
@@ -91,13 +93,13 @@ button {
   color: inherit;
   background: var(--jv-surface);
   border: 1px solid var(--jv-border);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 5px 9px;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 button:disabled { opacity: 0.45; cursor: default; }
 button[aria-pressed='true'] { border-color: var(--jv-accent); }
@@ -111,14 +113,14 @@ input:focus-visible,
   outline-offset: 2px;
 }
 .status { color: var(--jv-muted); font-size: 12px; }
-.status-error { color: #b3261e; }
+.status-error { color: var(--jv-danger); }
 .panel {
   margin-top: 6px;
   padding: 10px;
   background: var(--jv-bg);
   color: var(--jv-text);
   border: 1px solid var(--jv-border);
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
   max-height: 45vh;
   overflow: auto;

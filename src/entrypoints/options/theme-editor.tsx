@@ -7,6 +7,7 @@ import { auditTheme, fixThemeContrast } from '../../core/theme/contrast';
 import { fontStack } from '../../core/theme/css';
 import { COLOR_PRESETS } from '../../core/theme/presets';
 import { COLOR_ROLES } from '../../core/theme/roles';
+import { IconAlert, IconAlignCenter, IconAlignLeft, IconCheck, IconX } from '../../ui/icons';
 import { themeLabel } from '../../ui/theme-name';
 import { ColorWheel } from './color-wheel';
 
@@ -135,8 +136,15 @@ export function ThemeEditor(props: Props) {
           </p>
         </div>
         <div class="editor-actions">
-          <button type="button" class="btn" disabled={props.saving} onClick={props.onCancel}>
-            {t('cancel')}
+          <button
+            type="button"
+            class="btn btn-quiet btn-square"
+            aria-label={t('cancel')}
+            title={t('cancel')}
+            disabled={props.saving}
+            onClick={props.onCancel}
+          >
+            <IconX size={16} />
           </button>
           <button
             type="button"
@@ -144,6 +152,7 @@ export function ThemeEditor(props: Props) {
             disabled={props.saving || draft.name.trim().length === 0}
             onClick={props.onSave}
           >
+            <IconCheck size={15} />
             {t('saveTheme')}
           </button>
         </div>
@@ -372,6 +381,7 @@ export function ThemeEditor(props: Props) {
                 <span>{check.label}</span>
                 <span class="contrast-ratio">{check.display}</span>
                 <span class={`tag ${check.passes ? 'tag-pass' : 'tag-fail'}`}>
+                  {check.passes ? <IconCheck size={11} /> : <IconAlert size={11} />}
                   {check.passes ? t('contrastPass') : t('contrastFail')}
                 </span>
               </li>
@@ -496,17 +506,21 @@ export function ThemeEditor(props: Props) {
                 type="button"
                 class="segment"
                 aria-pressed={draft.font.align === 'start'}
+                aria-label={t('alignStart')}
+                title={t('alignStart')}
                 onClick={() => setFont({ align: 'start' })}
               >
-                {t('alignStart')}
+                <IconAlignLeft size={15} />
               </button>
               <button
                 type="button"
                 class="segment"
                 aria-pressed={draft.font.align === 'center'}
+                aria-label={t('alignCenter')}
+                title={t('alignCenter')}
                 onClick={() => setFont({ align: 'center' })}
               >
-                {t('alignCenter')}
+                <IconAlignCenter size={15} />
               </button>
             </div>
           </div>
