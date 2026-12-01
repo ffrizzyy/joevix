@@ -3,6 +3,21 @@
 All notable changes to Joevix are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
 
+## [1.0.3] — 2026-12-01
+
+### Changed
+
+- Popup, options, and the in-page edit bar now follow the Joevix Slate brand pack: slate
+  neutrals, one sage accent, system typography, 4/6/10 px radii, the brand motion curve, and a
+  split-circle logo mark with regenerated icons.
+- Built-in theme cards drop the redundant mode subtitle, and unused locale keys are removed in
+  both languages.
+
+### Fixed
+
+- Zod no longer runs its `new Function` JIT probe under the Trusted Types CSP, so the service
+  worker console stays free of `TrustedScript` violations on every browser start.
+
 ## [1.0.2] — 2026-10-27
 
 ### Added

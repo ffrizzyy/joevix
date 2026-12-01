@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { AdapterSchema } from './layout/adapter';
 import {
   SettingsSchema,

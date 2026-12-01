@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { LIMITS } from './limits';
 
 /** Bump when the stored shape changes. One migration per step (spec 5.4). */
