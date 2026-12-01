@@ -89,6 +89,14 @@ describe('adapter schema', () => {
     ).toThrow(/Duplicate/);
   });
 
+  it('rejects section keys that name Object.prototype members', () => {
+    for (const key of ['constructor', 'toString', '__proto__']) {
+      expect(() => parse({ sections: [{ key, label: 'X', selector: '.x' }] }), key).toThrow(
+        /Reserved/,
+      );
+    }
+  });
+
   it('rejects match patterns outside https(s) host paths', () => {
     for (const pattern of [
       '*://example.com/*',

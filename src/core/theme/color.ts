@@ -128,9 +128,7 @@ function linearize(channel: number): number {
 }
 
 export function relativeLuminance(rgb: Rgb): number {
-  return (
-    0.2126 * linearize(rgb.r) + 0.7152 * linearize(rgb.g) + 0.0722 * linearize(rgb.b)
-  );
+  return 0.2126 * linearize(rgb.r) + 0.7152 * linearize(rgb.g) + 0.0722 * linearize(rgb.b);
 }
 
 /** WCAG 2.x contrast ratio, 1..21. Accepts colors as strings or Rgb objects. */
@@ -147,7 +145,9 @@ export function contrastRatio(a: Rgb | string, b: Rgb | string): number {
 }
 
 export function formatRatio(ratio: number): string {
-  return `${ratio.toFixed(1)}:1`;
+  // Floor, so a failing 4.49 never reads as a passing 4.5.
+  const tenths = Math.floor(Math.max(1, ratio) * 10) / 10;
+  return `${tenths.toFixed(1)}:1`;
 }
 
 /** Picks black or white, whichever reads better on the given background. */

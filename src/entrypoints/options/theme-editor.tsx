@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t, type MessageKey } from '../../core/i18n';
+import { LIMITS } from '../../core/limits';
 import type { ColorRole, Theme, ThemeColors, ThemeFont } from '../../core/model';
 import { hslToRgb, normalizeColor, parseColor, rgbToHsl, toHex } from '../../core/theme/color';
 import { auditTheme, fixThemeContrast } from '../../core/theme/contrast';
@@ -46,15 +47,23 @@ function presetLabel(id: string, fallback: string): string {
   return key ? t(key) : fallback;
 }
 
+function fitName(value: string): string {
+  return value.trim().slice(0, LIMITS.themeNameChars).trimEnd() || t('untitledTheme');
+}
+
 /**
  * Builds an editor draft. `copy` forces a new id, so duplicating a custom
  * theme never overwrites the original on save.
  */
 export function draftFromTheme(theme: Theme, copy = false): Draft {
   const asCopy = copy || theme.builtin;
+  const base = themeLabel(theme);
+  const suffix = ` ${t('duplicateSuffix')}`;
   return {
     id: asCopy ? null : theme.id,
-    name: asCopy ? `${themeLabel(theme)} ${t('duplicateSuffix')}` : themeLabel(theme),
+    name: asCopy
+      ? `${base.slice(0, LIMITS.themeNameChars - suffix.length).trimEnd()}${suffix}`
+      : base,
     colors: { ...theme.colors },
     font: { ...theme.font },
   };
@@ -64,7 +73,7 @@ export function draftToTheme(draft: Draft, id?: string): Theme {
   return {
     schemaVersion: 1,
     id: id ?? draft.id ?? 'custom:draft',
-    name: draft.name.trim() || t('untitledTheme'),
+    name: fitName(draft.name),
     mode: 'custom',
     builtin: false,
     colors: { ...draft.colors },
@@ -154,7 +163,7 @@ export function ThemeEditor(props: Props) {
           id="theme-name"
           class="input"
           type="text"
-          maxLength={40}
+          maxLength={LIMITS.themeNameChars}
           value={draft.name}
           onInput={(event) => props.onChange({ ...draft, name: event.currentTarget.value })}
         />

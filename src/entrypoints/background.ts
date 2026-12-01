@@ -25,40 +25,41 @@ import {
   STORAGE_KEYS,
   createSiteConfig,
   defaultSettings,
+  getSiteConfig,
+  type Settings,
   type SiteConfig,
   type Store,
   type Theme,
 } from '../core/model';
-import { parseSiteUrl } from '../core/site';
+import { contentScriptId, SCRIPT_ID_PREFIX } from '../core/registration';
+import {
+  originFromMatchPattern,
+  parseSiteUrl,
+  siteIdFromMatchPattern,
+  type ParsedSiteUrl,
+} from '../core/site';
 import { isExtensionPageSender } from '../core/sender';
 import { makeEnvelope, parseEnvelope } from '../core/storage/envelope';
 import {
   StorageFullError,
   clearAll,
-  deleteSite,
-  deleteTheme,
   onStoreChanged,
-  putSite,
   readStore,
-  writeSettings,
-  writeSites,
-  writeThemes,
+  updateStore,
+  type StoreChanges,
 } from '../core/storage/store';
 
 const CONTENT_SCRIPT_FILE = 'inject.js';
 /** Same file, in the form WXT's typed scripting API expects. */
 const CONTENT_SCRIPT_PATH = '/inject.js';
-const SCRIPT_ID_PREFIX = 'joevix-';
 
 /**
  * Last section report per tab. Kept in memory: it is derived from the page and
  * cheap to rebuild on the next load, so it does not belong in storage.
  */
 const sectionReports = new Map<number, { siteId: string; report: SectionReport }>();
-
-function scriptId(siteId: string): string {
-  return `${SCRIPT_ID_PREFIX}${siteId.replace(/[^a-z0-9]/g, '-')}`.slice(0, 64);
-}
+/** Newer previews and normal syncs invalidate older preview loops. */
+let previewVersion = 0;
 
 function toMessage(error: unknown): string {
   if (error instanceof StorageFullError) return error.message;
@@ -78,36 +79,57 @@ async function hasPermission(originPattern: string): Promise<boolean> {
   }
 }
 
-async function ensureRegistered(siteId: string, originPattern: string): Promise<void> {
-  const id = scriptId(siteId);
-  try {
-    const existing = await browser.scripting.getRegisteredContentScripts();
-    if (existing.some((script) => script.id === id)) return;
-    await browser.scripting.registerContentScripts([
-      {
-        id,
-        matches: [originPattern],
-        js: [CONTENT_SCRIPT_FILE],
-        runAt: 'document_start',
-        allFrames: false,
-        persistAcrossSessions: true,
-      },
-    ]);
-  } catch (error) {
-    // Registration is an optimization; injection still works without it.
-    console.warn('[joevix] could not register content script', error);
-  }
+async function registerContentScript(id: string, originPattern: string): Promise<void> {
+  await browser.scripting.registerContentScripts([
+    {
+      id,
+      matches: [originPattern],
+      js: [CONTENT_SCRIPT_FILE],
+      runAt: 'document_start',
+      allFrames: false,
+      persistAcrossSessions: true,
+    },
+  ]);
 }
 
-async function unregister(siteId: string): Promise<void> {
+/**
+ * Makes registrations match enabled sites with granted origins. Runs after
+ * startup, imports, and permission changes so persisted registrations cannot
+ * drift from the stored configuration.
+ */
+async function reconcileRegistrations(): Promise<void> {
   try {
-    const id = scriptId(siteId);
-    const existing = await browser.scripting.getRegisteredContentScripts();
-    if (existing.some((script) => script.id === id)) {
-      await browser.scripting.unregisterContentScripts({ ids: [id] });
+    const [store, permissions] = await Promise.all([readStore(), browser.permissions.getAll()]);
+    const wanted = new Map<string, string>();
+    for (const pattern of permissions.origins ?? []) {
+      const siteId = siteIdFromMatchPattern(pattern);
+      if (!siteId || !getSiteConfig(store.sites, siteId)?.enabled) continue;
+      wanted.set(contentScriptId(siteId, pattern), pattern);
     }
-  } catch {
-    /* nothing to remove */
+
+    const existing = await browser.scripting.getRegisteredContentScripts().catch(() => []);
+    const present = new Set<string>();
+    for (const script of existing) {
+      if (!script.id.startsWith(SCRIPT_ID_PREFIX)) continue;
+      const expected = wanted.get(script.id);
+      if (expected && script.matches?.length === 1 && script.matches[0] === expected) {
+        present.add(script.id);
+        continue;
+      }
+      await browser.scripting.unregisterContentScripts({ ids: [script.id] }).catch(() => undefined);
+    }
+
+    for (const [id, pattern] of wanted) {
+      if (present.has(id)) continue;
+      try {
+        await registerContentScript(id, pattern);
+      } catch (error) {
+        // Registration is an optimization; injection still works without it.
+        console.warn('[joevix] could not register content script', error);
+      }
+    }
+  } catch (error) {
+    console.warn('[joevix] could not reconcile content scripts', error);
   }
 }
 
@@ -163,7 +185,7 @@ async function toggleEditOnActiveTab(): Promise<void> {
   if (!parsed || !adapterForUrl(tab.url)) return;
 
   const store = await readStore();
-  const config = store.sites[parsed.siteId];
+  const config = getSiteConfig(store.sites, parsed.siteId);
   if (!config?.enabled || !store.settings.enabledEverywhere) return;
   if (!(await hasPermission(parsed.originPattern))) return;
 
@@ -179,17 +201,26 @@ async function cycleThemeOnActiveTab(): Promise<void> {
   const parsed = parseSiteUrl(tab.url);
   if (!parsed) return;
 
-  const store = await readStore();
-  const config = store.sites[parsed.siteId];
-  if (!config?.enabled || !store.settings.enabledEverywhere) return;
   if (!(await hasPermission(parsed.originPattern))) return;
 
-  const next = nextThemeId(
-    config.themeId,
-    allThemes(store.themes).map((theme) => theme.id),
-  );
-  await putSite({ ...config, themeId: next, updatedAt: Date.now() });
-  await syncTab(tab.id, tab.url);
+  const changed = await updateStore((store) => {
+    const config = getSiteConfig(store.sites, parsed.siteId);
+    if (!config?.enabled || !store.settings.enabledEverywhere) return { result: false };
+    const themeId = nextThemeId(
+      config.themeId,
+      allThemes(store.themes).map((theme) => theme.id),
+    );
+    return {
+      result: true,
+      changes: {
+        sites: {
+          ...store.sites,
+          [parsed.siteId]: { ...config, themeId, updatedAt: Date.now() },
+        },
+      },
+    };
+  });
+  if (changed) await syncTab(tab.id, tab.url);
 }
 
 async function handleCommand(command: string): Promise<void> {
@@ -225,68 +256,139 @@ function buildPayload(store: Store, config: SiteConfig, url: string): ApplyPaylo
 }
 
 /** Applies the current state to one tab, injecting the content script if needed. */
-async function syncTab(tabId: number | undefined, url: string): Promise<void> {
+async function syncTab(tabId: number | undefined, expectedUrl: string): Promise<void> {
   if (tabId === undefined) return;
-  const parsed = parseSiteUrl(url);
-  if (!parsed) return;
-  const store = await readStore();
-  const config = store.sites[parsed.siteId];
-  const allowed = await hasPermission(parsed.originPattern);
+  const expected = parseSiteUrl(expectedUrl);
+  if (!expected) return;
 
-  if (!config || !config.enabled || !store.settings.enabledEverywhere || !allowed) {
-    await sendToTab(tabId, { type: 'reset' });
-    return;
-  }
+  try {
+    const tab = await browser.tabs.get(tabId);
+    if (!tab.url) return;
+    const parsed = parseSiteUrl(tab.url);
+    if (!parsed || parsed.siteId !== expected.siteId) return;
 
-  const payload = buildPayload(store, config, url);
-  if (!payload) {
-    await sendToTab(tabId, { type: 'reset' });
-    return;
-  }
+    const store = await readStore();
+    const config = getSiteConfig(store.sites, parsed.siteId);
+    const allowed = await hasPermission(parsed.originPattern);
 
-  const delivered = await sendToTab(tabId, { type: 'apply', payload });
-  if (!delivered) {
-    const injected = await inject(tabId);
-    // The content script asks for its payload on boot (`content-hello`).
-    if (!injected) return;
+    if (!config || !config.enabled || !store.settings.enabledEverywhere || !allowed) {
+      await sendToTab(tabId, { type: 'reset' });
+      return;
+    }
+
+    const payload = buildPayload(store, config, tab.url);
+    if (!payload) {
+      await sendToTab(tabId, { type: 'reset' });
+      return;
+    }
+
+    const delivered = await sendToTab(tabId, { type: 'apply', payload });
+    if (!delivered) {
+      // The content script asks for its payload on boot (`content-hello`).
+      await inject(tabId);
+    }
+  } catch {
+    // Cross-tab sync is best effort; the next page load retries.
   }
 }
 
 async function syncAllTabs(): Promise<void> {
-  const tabs = await browser.tabs.query({});
-  for (const tab of tabs) {
-    if (tab.id === undefined || !tab.url) continue;
-    await syncTab(tab.id, tab.url);
+  previewVersion += 1;
+  try {
+    const tabs = await browser.tabs.query({});
+    for (const tab of tabs) {
+      if (tab.id === undefined || !tab.url) continue;
+      await syncTab(tab.id, tab.url);
+    }
+  } catch {
+    // A failed sync must not turn an already committed mutation into an error.
   }
 }
 
-async function getOrCreateConfig(store: Store, siteId: string): Promise<SiteConfig> {
-  return (
-    store.sites[siteId] ??
-    createSiteConfig(siteId, { enabled: false, themeId: store.settings.defaultThemeId })
-  );
+type CommandTarget = {
+  tabId?: number;
+  url: string;
+  parsed: ParsedSiteUrl;
+};
+
+/** Rejects a command whose tab has since navigated to a different site. */
+async function resolveTarget(url: string, tabId?: number): Promise<CommandTarget | null> {
+  const parsed = parseSiteUrl(url);
+  if (!parsed) return null;
+  if (tabId === undefined) return { url, parsed };
+
+  const tab = await browser.tabs.get(tabId).catch(() => undefined);
+  if (!tab?.url) return null;
+  const current = parseSiteUrl(tab.url);
+  if (!current || current.siteId !== parsed.siteId) return null;
+  return { tabId, url: tab.url, parsed: current };
+}
+
+type SiteMutationOptions = {
+  validate?: (store: Store) => string | null;
+  after?: (config: SiteConfig) => Promise<void>;
+};
+
+async function mutateSite(
+  target: CommandTarget,
+  mutate: (config: SiteConfig) => SiteConfig,
+  options: SiteMutationOptions = {},
+): Promise<Result<SiteConfig>> {
+  const adapter = adapterForUrl(target.url);
+  const result = await updateStore<{ config: SiteConfig } | { error: string }>((store) => {
+    const error = options.validate?.(store);
+    if (error) return { result: { error } };
+
+    const existing =
+      getSiteConfig(store.sites, target.parsed.siteId) ??
+      createSiteConfig(target.parsed.siteId, {
+        enabled: false,
+        themeId: store.settings.defaultThemeId,
+      });
+    const config: SiteConfig = {
+      ...mutate(existing),
+      adapterId: adapter?.id ?? null,
+      adapterVersion: adapter?.schemaVersion ?? null,
+      updatedAt: Date.now(),
+    };
+    return {
+      result: { config },
+      changes: {
+        sites: { ...store.sites, [target.parsed.siteId]: config },
+      },
+    };
+  });
+
+  if ('error' in result) return fail(result.error);
+  if (options.after) await options.after(result.config);
+  return ok(result.config);
 }
 
 async function handleSiteState(
   command: Extract<UiCommand, { type: 'get-site-state' }>,
 ): Promise<Result<SiteState>> {
-  const parsed = parseSiteUrl(command.url);
-  if (!parsed) return fail(t('pageCannotBeThemed'));
+  const target = await resolveTarget(command.url, command.tabId);
+  if (!target) return fail(t('pageChanged'));
 
   const store = await readStore();
-  const config = await getOrCreateConfig(store, parsed.siteId);
+  const config =
+    getSiteConfig(store.sites, target.parsed.siteId) ??
+    createSiteConfig(target.parsed.siteId, {
+      enabled: false,
+      themeId: store.settings.defaultThemeId,
+    });
   const themes = allThemes(store.themes);
   const missingTheme =
     config.themeId !== 'system' && !themes.some((theme) => theme.id === config.themeId);
-  const adapter = adapterForUrl(command.url);
-  const reported = command.tabId === undefined ? undefined : sectionReports.get(command.tabId);
-  const report = reported?.siteId === parsed.siteId ? reported.report : null;
+  const adapter = adapterForUrl(target.url);
+  const reported = target.tabId === undefined ? undefined : sectionReports.get(target.tabId);
+  const report = reported?.siteId === target.parsed.siteId ? reported.report : null;
 
   return ok({
-    siteId: parsed.siteId,
-    originPattern: parsed.originPattern,
+    siteId: target.parsed.siteId,
+    originPattern: target.parsed.originPattern,
     supported: true,
-    hasPermission: await hasPermission(parsed.originPattern),
+    hasPermission: await hasPermission(target.parsed.originPattern),
     config,
     themes,
     settings: store.settings,
@@ -299,27 +401,6 @@ async function handleSiteState(
   });
 }
 
-async function mutateSite(
-  url: string,
-  mutate: (config: SiteConfig) => SiteConfig,
-  after?: (config: SiteConfig) => Promise<void>,
-): Promise<Result<SiteConfig>> {
-  const parsed = parseSiteUrl(url);
-  if (!parsed) return fail(t('pageCannotBeThemed'));
-  const store = await readStore();
-  const existing = await getOrCreateConfig(store, parsed.siteId);
-  const adapter = adapterForUrl(url);
-  const next = {
-    ...mutate(existing),
-    adapterId: adapter?.id ?? null,
-    adapterVersion: adapter?.schemaVersion ?? null,
-    updatedAt: Date.now(),
-  };
-  await putSite(next);
-  if (after) await after(next);
-  return ok(next);
-}
-
 async function handleUi(
   command: UiCommand,
   _sender: Browser.runtime.MessageSender,
@@ -329,67 +410,69 @@ async function handleUi(
       return handleSiteState(command);
 
     case 'set-theme': {
-      if (command.themeId !== 'system') {
-        const store = await readStore();
-        if (!findTheme(command.themeId, store.themes)) return fail(t('themeNoLongerExists'));
-      }
-      return mutateSite(
-        command.url,
-        (config) => ({ ...config, themeId: command.themeId }),
-        async () => syncTab(command.tabId, command.url),
-      );
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
+      return mutateSite(target, (config) => ({ ...config, themeId: command.themeId }), {
+        validate: (store) =>
+          command.themeId === 'system' || findTheme(command.themeId, store.themes)
+            ? null
+            : t('themeNoLongerExists'),
+        after: async () => syncTab(target.tabId, target.url),
+      });
     }
 
-    case 'set-font-size':
-      return mutateSite(
-        command.url,
-        (config) => ({ ...config, fontSizePx: command.sizePx }),
-        async () => syncTab(command.tabId, command.url),
-      );
+    case 'set-font-size': {
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
+      return mutateSite(target, (config) => ({ ...config, fontSizePx: command.sizePx }), {
+        after: async () => syncTab(target.tabId, target.url),
+      });
+    }
 
     case 'set-enabled': {
-      const parsed = parseSiteUrl(command.url);
-      if (!parsed) return fail(t('pageCannotBeThemed'));
-      if (command.enabled && !(await hasPermission(parsed.originPattern))) {
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
+      if (command.enabled && !(await hasPermission(target.parsed.originPattern))) {
         return fail(t('needsAccess'));
       }
 
-      const store = await readStore();
-      const existing = await getOrCreateConfig(store, parsed.siteId);
-      const next: SiteConfig = { ...existing, enabled: command.enabled, updatedAt: Date.now() };
-      await putSite(next);
-
-      if (command.enabled) {
-        await ensureRegistered(parsed.siteId, parsed.originPattern);
-        await syncTab(command.tabId, command.url);
-      } else {
-        await unregister(parsed.siteId);
-        await sendToTab(command.tabId, { type: 'reset' });
-      }
-      return ok(next);
+      return mutateSite(target, (config) => ({ ...config, enabled: command.enabled }), {
+        after: async (config) => {
+          await reconcileRegistrations();
+          if (config.enabled) {
+            await syncTab(target.tabId, target.url);
+          } else {
+            await sendToTab(target.tabId, { type: 'reset' });
+          }
+        },
+      });
     }
 
     case 'reset-site': {
-      const parsed = parseSiteUrl(command.url);
-      if (!parsed) return fail(t('pageCannotBeThemed'));
-      await deleteSite(parsed.siteId);
-      await unregister(parsed.siteId);
-      await sendToTab(command.tabId, { type: 'reset' });
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
+      await updateStore((store) => {
+        const sites = { ...store.sites };
+        delete sites[target.parsed.siteId];
+        return { result: null, changes: { sites } };
+      });
+      await reconcileRegistrations();
+      await sendToTab(target.tabId, { type: 'reset' });
       return ok({ reset: true });
     }
 
     case 'start-edit': {
-      const parsed = parseSiteUrl(command.url);
-      if (!parsed) return fail(t('pageCannotBeEdited'));
       if (command.tabId === undefined) return fail(t('openPageFirst'));
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
 
       const store = await readStore();
-      const config = store.sites[parsed.siteId];
+      const config = getSiteConfig(store.sites, target.parsed.siteId);
       if (!config || !config.enabled || !store.settings.enabledEverywhere) {
         return fail(t('enableFirst'));
       }
-      if (!adapterForUrl(command.url)) return fail(t('noAdapter'));
-      if (!(await hasPermission(parsed.originPattern))) {
+      if (!adapterForUrl(target.url)) return fail(t('noAdapter'));
+      if (!(await hasPermission(target.parsed.originPattern))) {
         return fail(t('needsAccess'));
       }
 
@@ -404,8 +487,12 @@ async function handleUi(
     }
 
     case 'set-enabled-everywhere': {
-      const store = await readStore();
-      await writeSettings({ ...store.settings, enabledEverywhere: command.enabled });
+      await updateStore((store) => ({
+        result: null,
+        changes: {
+          settings: { ...store.settings, enabledEverywhere: command.enabled },
+        },
+      }));
       await syncAllTabs();
       return ok({ enabledEverywhere: command.enabled });
     }
@@ -428,34 +515,47 @@ async function handleUi(
     }
 
     case 'save-theme': {
-      const store = await readStore();
-      const themes = store.themes.filter((theme) => theme.id !== command.theme.id);
-      themes.push({ ...command.theme, builtin: false, schemaVersion: SCHEMA_VERSION });
-      await writeThemes(themes);
+      await updateStore((store) => {
+        const themes = store.themes.filter((theme) => theme.id !== command.theme.id);
+        themes.push({ ...command.theme, builtin: false, schemaVersion: SCHEMA_VERSION });
+        return { result: null, changes: { themes } };
+      });
       // A theme that was just edited must repaint the sites already using it.
       await syncAllTabs();
       return ok({ saved: true });
     }
 
     case 'delete-theme': {
-      await deleteTheme(command.themeId);
+      await updateStore((store) => {
+        const themes = store.themes.filter((theme) => theme.id !== command.themeId);
+        const sites = { ...store.sites };
+        for (const [key, config] of Object.entries(sites)) {
+          if (config.themeId === command.themeId) {
+            sites[key] = { ...config, themeId: 'system', updatedAt: Date.now() };
+          }
+        }
+        return { result: null, changes: { themes, sites } };
+      });
       await syncAllTabs();
       return ok({ deleted: true });
     }
 
     case 'preview-theme': {
+      const version = ++previewVersion;
       const store = await readStore();
       const tabs = await browser.tabs.query({});
       let previewed = 0;
 
       for (const tab of tabs) {
+        if (version !== previewVersion) break;
         if (tab.id === undefined || !tab.url) continue;
         const parsed = parseSiteUrl(tab.url);
         if (!parsed) continue;
 
-        const config = store.sites[parsed.siteId];
+        const config = getSiteConfig(store.sites, parsed.siteId);
         if (!config || !config.enabled || !store.settings.enabledEverywhere) continue;
         if (!(await hasPermission(parsed.originPattern))) continue;
+        if (version !== previewVersion) break;
 
         const payload: ApplyPayload = {
           config,
@@ -480,8 +580,12 @@ async function handleUi(
     }
 
     case 'delete-site': {
-      await deleteSite(command.siteId);
-      await unregister(command.siteId);
+      await updateStore((store) => {
+        const sites = { ...store.sites };
+        delete sites[command.siteId];
+        return { result: null, changes: { sites } };
+      });
+      await reconcileRegistrations();
       await syncAllTabs();
       return ok({ deleted: true });
     }
@@ -500,23 +604,27 @@ async function handleUi(
       const parsed = parseEnvelope(command.json);
       if (!parsed.ok) return fail(parsed.error);
 
-      const store = await readStore();
-      const themes: Theme[] =
-        command.mode === 'merge'
-          ? [
-              ...store.themes.filter((t) => !parsed.value.themes.some((i) => i.id === t.id)),
-              ...parsed.value.themes,
-            ]
-          : parsed.value.themes;
-      const sites =
-        command.mode === 'merge' ? { ...store.sites, ...parsed.value.sites } : parsed.value.sites;
+      const summary = await updateStore((store) => {
+        const themes: Theme[] =
+          command.mode === 'merge'
+            ? [
+                ...store.themes.filter((t) => !parsed.value.themes.some((i) => i.id === t.id)),
+                ...parsed.value.themes,
+              ]
+            : parsed.value.themes;
+        const sites =
+          command.mode === 'merge' ? { ...store.sites, ...parsed.value.sites } : parsed.value.sites;
+        const changes: StoreChanges = { themes, sites };
+        if (parsed.value.settings) changes.settings = parsed.value.settings;
+        return {
+          result: { themes: themes.length, sites: Object.keys(sites).length },
+          changes,
+        };
+      });
 
-      await writeThemes(themes);
-      await writeSites(sites);
-      if (parsed.value.settings) await writeSettings(parsed.value.settings);
+      await reconcileRegistrations();
       await syncAllTabs();
-
-      return ok({ themes: themes.length, sites: Object.keys(sites).length });
+      return ok(summary);
     }
 
     case 'delete-all': {
@@ -563,33 +671,47 @@ async function handleUi(
     }
 
     case 'complete-welcome': {
-      const store = await readStore();
-      if (
-        command.themeId !== null &&
-        command.themeId !== 'system' &&
-        !findTheme(command.themeId, store.themes)
-      ) {
-        return fail(t('themeNoLongerExists'));
-      }
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      const target = tab?.url ? await resolveTarget(tab.url, tab.id) : null;
 
-      const settings = {
-        ...store.settings,
-        onboarded: true,
-        ...(command.themeId === null ? {} : { defaultThemeId: command.themeId }),
-      };
-      await writeSettings(settings);
-
-      if (command.themeId !== null) {
-        const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-        const parsed = parseSiteUrl(tab?.url);
-        const config = parsed ? store.sites[parsed.siteId] : undefined;
-        if (tab?.id !== undefined && tab.url && parsed && config?.enabled) {
-          await putSite({ ...config, themeId: command.themeId, updatedAt: Date.now() });
-          await syncTab(tab.id, tab.url);
+      const outcome = await updateStore<
+        { settings: Settings; updatedSite: boolean } | { error: string }
+      >((store) => {
+        if (
+          command.themeId !== null &&
+          command.themeId !== 'system' &&
+          !findTheme(command.themeId, store.themes)
+        ) {
+          return { result: { error: t('themeNoLongerExists') } };
         }
-      }
 
-      return ok(settings);
+        const settings: Settings = {
+          ...store.settings,
+          onboarded: true,
+          ...(command.themeId === null ? {} : { defaultThemeId: command.themeId }),
+        };
+        const changes: StoreChanges = { settings };
+        let updatedSite = false;
+        if (target && command.themeId !== null) {
+          const config = getSiteConfig(store.sites, target.parsed.siteId);
+          if (config?.enabled) {
+            changes.sites = {
+              ...store.sites,
+              [target.parsed.siteId]: {
+                ...config,
+                themeId: command.themeId,
+                updatedAt: Date.now(),
+              },
+            };
+            updatedSite = true;
+          }
+        }
+        return { result: { settings, updatedSite }, changes };
+      });
+
+      if ('error' in outcome) return fail(outcome.error);
+      if (outcome.updatedSite && target) await syncTab(target.tabId, target.url);
+      return ok(outcome.settings);
     }
 
     default:
@@ -601,16 +723,13 @@ async function handleLayoutSave(
   sender: Browser.runtime.MessageSender,
   data: LayoutSave,
 ): Promise<Result<{ saved: true }>> {
-  const parsed = parseSiteUrl(sender.url);
-  if (!parsed) return fail(t('cannotSavePage'));
+  const target = await resolveTarget(sender.url ?? '', sender.tab?.id);
+  if (!target) return fail(t('cannotSavePage'));
 
-  const adapter = adapterForUrl(sender.url);
+  const adapter = adapterForUrl(target.url);
   if (!adapter) return fail(t('noAdapter'));
-
-  const store = await readStore();
-  const existing = store.sites[parsed.siteId];
-  if (!existing || !existing.enabled || !store.settings.enabledEverywhere) {
-    return fail(t('enableFirst'));
+  if (!(await hasPermission(target.parsed.originPattern))) {
+    return fail(t('needsAccess'));
   }
 
   const keys = adapter.sections.map((section) => section.key);
@@ -622,19 +741,27 @@ async function handleLayoutSave(
   const naturalOrder =
     order.length === keys.length && order.every((key, index) => key === keys[index]);
 
-  await putSite({
-    ...existing,
-    order: naturalOrder ? [] : order,
-    hidden,
-    contentWidthPx: data.contentWidthPx,
-    adapterId: adapter.id,
-    adapterVersion: adapter.schemaVersion,
-    updatedAt: Date.now(),
-  });
+  const saved = await mutateSite(
+    target,
+    (config) => ({
+      ...config,
+      order: naturalOrder ? [] : order,
+      hidden,
+      contentWidthPx: data.contentWidthPx,
+    }),
+    {
+      validate: (store) => {
+        const existing = getSiteConfig(store.sites, target.parsed.siteId);
+        return !existing || !existing.enabled || !store.settings.enabledEverywhere
+          ? t('enableFirst')
+          : null;
+      },
+      // Other tabs for this site should show the new layout immediately.
+      after: async () => syncAllTabs(),
+    },
+  );
 
-  // Other tabs for this site should show the new layout immediately.
-  await syncAllTabs();
-  return ok({ saved: true });
+  return saved.ok ? ok({ saved: true }) : saved;
 }
 
 async function handleHello(
@@ -645,7 +772,7 @@ async function handleHello(
   if (!parsed) return fail(t('pageCannotBeThemed'));
 
   const store = await readStore();
-  const config = store.sites[parsed.siteId];
+  const config = getSiteConfig(store.sites, parsed.siteId);
   if (!config) return ok(null);
 
   const allowed = await hasPermission(parsed.originPattern);
@@ -665,10 +792,14 @@ async function seedIfNeeded(): Promise<void> {
 }
 
 export default defineBackground(() => {
-  void seedIfNeeded();
+  void seedIfNeeded()
+    .then(reconcileRegistrations)
+    .catch(() => undefined);
 
   browser.runtime.onInstalled.addListener(() => {
-    void seedIfNeeded();
+    void seedIfNeeded()
+      .then(reconcileRegistrations)
+      .catch(() => undefined);
   });
 
   browser.commands.onCommand.addListener((command) => {
@@ -726,35 +857,37 @@ export default defineBackground(() => {
     sectionReports.delete(tabId);
   });
 
+  browser.permissions.onAdded.addListener(() => {
+    void reconcileRegistrations().catch(() => undefined);
+  });
+
   browser.permissions.onRemoved.addListener((removed) => {
     const origins = removed.origins ?? [];
     if (origins.length === 0) return;
+    const removedOrigins = new Set(
+      origins
+        .map((origin) => originFromMatchPattern(origin))
+        .filter((origin): origin is string => origin !== null),
+    );
+
     void (async () => {
-      const tabs = await browser.tabs.query({});
-      const registered = await browser.scripting.getRegisteredContentScripts().catch(() => []);
-      for (const origin of origins) {
-        const host = origin.replace(/^https?:\/\//, '').replace(/\/\*$/, '');
-
-        for (const script of registered) {
-          if (script.matches?.some((pattern) => pattern.includes(host))) {
-            await browser.scripting
-              .unregisterContentScripts({ ids: [script.id] })
-              .catch(() => undefined);
-          }
-        }
-
+      try {
+        const tabs = await browser.tabs.query({});
         for (const tab of tabs) {
           if (tab.id === undefined || !tab.url) continue;
-          let hostname: string;
+          let tabOrigin: string;
           try {
-            hostname = new URL(tab.url).hostname;
+            tabOrigin = new URL(tab.url).origin;
           } catch {
             continue;
           }
-          if (hostname === host) {
+          if (removedOrigins.has(tabOrigin)) {
             await sendToTab(tab.id, { type: 'reset' });
           }
         }
+        await reconcileRegistrations();
+      } catch {
+        // Permission revocation cleanup is best effort.
       }
     })();
   });

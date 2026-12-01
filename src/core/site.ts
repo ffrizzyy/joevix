@@ -35,3 +35,17 @@ export function parseSiteUrl(raw: string | undefined | null): ParsedSiteUrl | nu
 export function isSupportedUrl(raw: string | undefined | null): boolean {
   return parseSiteUrl(raw) !== null;
 }
+
+const ORIGIN_PATTERN = /^(https?):\/\/([^/*]+)\/\*$/;
+
+/** The origin represented by a generated host permission, or null for wildcards. */
+export function originFromMatchPattern(pattern: string): string | null {
+  const match = ORIGIN_PATTERN.exec(pattern);
+  return match ? `${match[1]}://${match[2]}` : null;
+}
+
+/** Maps a granted host permission back to the site config it belongs to. */
+export function siteIdFromMatchPattern(pattern: string): string | null {
+  const match = ORIGIN_PATTERN.exec(pattern);
+  return match?.[2] ? siteIdFromHostname(match[2]) : null;
+}

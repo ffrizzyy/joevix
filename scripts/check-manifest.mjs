@@ -112,6 +112,12 @@ for (const pkg of packages) {
       manifest.browser_specific_settings?.gecko?.strict_min_version === '128.0',
       `${label}: gecko strict_min_version must be 128.0`,
     );
+    check(
+      sameSet(manifest.browser_specific_settings?.gecko?.data_collection_permissions?.required, [
+        'none',
+      ]),
+      `${label}: gecko data_collection_permissions.required must be ["none"]`,
+    );
   }
 
   const serialized = JSON.stringify(manifest);

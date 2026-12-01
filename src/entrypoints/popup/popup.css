@@ -68,6 +68,7 @@ body {
 .theme {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 6px;
   padding: 8px;
   border: 1px solid var(--jx-border-strong);
@@ -126,6 +127,7 @@ body {
 .theme-name {
   font-size: 12px;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .switch {

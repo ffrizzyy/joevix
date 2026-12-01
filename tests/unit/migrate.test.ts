@@ -28,7 +28,11 @@ describe('migrate', () => {
       [STORAGE_KEYS.meta]: { schemaVersion: 1 },
       [STORAGE_KEYS.themes]: [validTheme],
       [STORAGE_KEYS.sites]: { 'example.com': validSite },
-      [STORAGE_KEYS.settings]: { enabledEverywhere: false, onboarded: true, defaultThemeId: 'system' },
+      [STORAGE_KEYS.settings]: {
+        enabledEverywhere: false,
+        onboarded: true,
+        defaultThemeId: 'system',
+      },
     });
     expect(result.migrated).toBe(false);
     expect(result.store.themes).toHaveLength(1);

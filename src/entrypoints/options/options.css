@@ -88,6 +88,7 @@ body {
   font-size: 14px;
   font-family: var(--jx-font-ui);
   letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .meta {

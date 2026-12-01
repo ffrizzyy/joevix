@@ -1,13 +1,7 @@
 import { browser } from 'wxt/browser';
 import { t } from '../i18n';
-import {
-  LIMITS,
-  STORAGE_KEYS,
-  type Settings,
-  type SiteConfig,
-  type Store,
-  type Theme,
-} from '../model';
+import { LIMITS } from '../limits';
+import { STORAGE_KEYS, type Settings, type SitesRecord, type Store, type Theme } from '../model';
 import { migrate } from './migrate';
 
 export class StorageFullError extends Error {
@@ -16,6 +10,17 @@ export class StorageFullError extends Error {
     this.name = 'StorageFullError';
   }
 }
+
+export type StoreChanges = {
+  themes?: Theme[];
+  sites?: SitesRecord;
+  settings?: Settings;
+};
+
+export type StoreUpdate<T> = {
+  result: T;
+  changes?: StoreChanges;
+};
 
 function isQuotaError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
@@ -31,6 +36,35 @@ async function write(items: Record<string, unknown>): Promise<void> {
   }
 }
 
+function assertLimits(store: Store): void {
+  if (store.themes.length > LIMITS.themes) throw new StorageFullError();
+  if (Object.keys(store.sites).length > LIMITS.sites) throw new StorageFullError();
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ themes: store.themes, sites: store.sites, settings: store.settings }),
+  ).byteLength;
+  if (bytes > LIMITS.totalSerializedBytes) throw new StorageFullError();
+}
+
+function itemsFor(changes: StoreChanges): Record<string, unknown> {
+  const items: Record<string, unknown> = {};
+  if (changes.themes !== undefined) items[STORAGE_KEYS.themes] = changes.themes;
+  if (changes.sites !== undefined) items[STORAGE_KEYS.sites] = changes.sites;
+  if (changes.settings !== undefined) items[STORAGE_KEYS.settings] = changes.settings;
+  return items;
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** One mutation at a time, so read-modify-write cycles cannot lose updates. */
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 export async function readStore(): Promise<Store> {
   const raw = (await browser.storage.local.get([
     STORAGE_KEYS.meta,
@@ -42,57 +76,31 @@ export async function readStore(): Promise<Store> {
   return migrate(raw).store;
 }
 
-export async function writeSettings(settings: Settings): Promise<void> {
-  await write({ [STORAGE_KEYS.settings]: settings });
-}
-
-export async function writeThemes(themes: Theme[]): Promise<void> {
-  if (themes.length > LIMITS.themes) throw new StorageFullError();
-  await write({ [STORAGE_KEYS.themes]: themes });
-}
-
-export async function putSite(config: SiteConfig): Promise<void> {
-  const store = await readStore();
-  if (!store.sites[config.siteId] && Object.keys(store.sites).length >= LIMITS.sites) {
-    throw new StorageFullError();
-  }
-  await write({ [STORAGE_KEYS.sites]: { ...store.sites, [config.siteId]: config } });
-}
-
-export async function writeSites(sites: Store['sites']): Promise<void> {
-  if (Object.keys(sites).length > LIMITS.sites) throw new StorageFullError();
-  await write({ [STORAGE_KEYS.sites]: sites });
-}
-
-export async function deleteSite(siteId: string): Promise<void> {
-  const store = await readStore();
-  const sites = { ...store.sites };
-  delete sites[siteId];
-  await write({ [STORAGE_KEYS.sites]: sites });
-}
-
 /**
- * Deleting a theme detaches it from every site instead of leaving dangling
- * references (FR-08, FR-51).
+ * Applies one read-modify-write cycle under a queue and commits all changed
+ * keys in a single `storage.local.set` call. Limits are checked before writing,
+ * so an over-limit import changes nothing.
  */
-export async function deleteTheme(themeId: string): Promise<void> {
-  const store = await readStore();
-  const themes = store.themes.filter((theme) => theme.id !== themeId);
-  const sites = { ...store.sites };
-  for (const [key, config] of Object.entries(sites)) {
-    if (config.themeId === themeId) {
-      sites[key] = { ...config, themeId: 'system', updatedAt: Date.now() };
-    }
-  }
-  await write({ [STORAGE_KEYS.themes]: themes, [STORAGE_KEYS.sites]: sites });
+export function updateStore<T>(update: (store: Store) => StoreUpdate<T>): Promise<T> {
+  return enqueue(async () => {
+    const store = await readStore();
+    const { result, changes } = update(store);
+    if (!changes) return result;
+
+    const next: Store = { ...store };
+    if (changes.themes !== undefined) next.themes = changes.themes;
+    if (changes.sites !== undefined) next.sites = changes.sites;
+    if (changes.settings !== undefined) next.settings = changes.settings;
+    if (changes.themes !== undefined || changes.sites !== undefined) assertLimits(next);
+
+    const items = itemsFor(changes);
+    if (Object.keys(items).length > 0) await write(items);
+    return result;
+  });
 }
 
-export async function writeMetaSchema(version: number): Promise<void> {
-  await write({ [STORAGE_KEYS.meta]: { schemaVersion: version } });
-}
-
-export async function clearAll(): Promise<void> {
-  await browser.storage.local.clear();
+export function clearAll(): Promise<void> {
+  return enqueue(() => browser.storage.local.clear());
 }
 
 export function onStoreChanged(listener: () => void): () => void {

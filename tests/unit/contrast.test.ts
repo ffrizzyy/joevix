@@ -27,13 +27,30 @@ describe('built-in themes', () => {
     expect(worst.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
-  it('audits four text pairs', () => {
+  it('audits muted and accent text on the canvas and on cards', () => {
     expect(auditTheme(BUILTIN_THEMES[0]!).map((check) => check.id)).toEqual([
       'text-on-background',
       'text-on-surface',
       'muted-on-background',
+      'muted-on-surface',
       'accent-on-background',
+      'accent-on-surface',
     ]);
+  });
+
+  it('flags secondary text that only clears the canvas', () => {
+    const theme: Theme = {
+      ...BUILTIN_THEMES[0]!,
+      colors: {
+        background: '#ffffff',
+        surface: '#f0f0f0',
+        text: '#111111',
+        muted: '#767676',
+        accent: '#0055aa',
+        border: '#dddddd',
+      },
+    };
+    expect(failingChecks(theme).map((check) => check.id)).toEqual(['muted-on-surface']);
   });
 });
 
@@ -99,8 +116,7 @@ describe('fixContrast', () => {
       // Neutral surfaces on one side of the light/dark crossover. When the two
       // surfaces straddle it, no single text color can clear both at 4.5:1;
       // that is a property of the chosen colors, not the fixer.
-      const baseLightness =
-        next() % 2 === 0 ? (next() % 36) / 100 : 0.64 + (next() % 37) / 100;
+      const baseLightness = next() % 2 === 0 ? (next() % 36) / 100 : 0.64 + (next() % 37) / 100;
       const surfaceLightness = Math.min(1, Math.max(0, baseLightness + ((next() % 7) - 3) / 100));
       const broken: Theme = {
         ...BUILTIN_THEMES[0]!,

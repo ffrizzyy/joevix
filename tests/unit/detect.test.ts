@@ -6,6 +6,7 @@ import { AdapterSchema } from '../../src/core/layout/adapter';
 import {
   containerSupportsOrder,
   detectSections,
+  MAX_SECTION_MATCHES,
   summarizeDetection,
 } from '../../src/core/layout/detect';
 
@@ -90,6 +91,19 @@ describe('detectSections', () => {
     const detection = detectSections(broken, fixture());
     expect(detection.missing).toEqual(['gone']);
     expect(detection.sections[0]?.elements).toHaveLength(1);
+  });
+
+  it('caps matches so a huge page cannot produce an unbounded list', () => {
+    const main = document.createElement('main');
+    for (let index = 0; index < MAX_SECTION_MATCHES + 12; index += 1) {
+      main.append(element('div', { 'data-lyrics-container': 'true' }, String(index)));
+    }
+    document.body.replaceChildren(main);
+
+    const lyrics = detectSections(genius, document).sections.find(
+      (section) => section.key === 'lyrics',
+    )!;
+    expect(lyrics.elements).toHaveLength(MAX_SECTION_MATCHES);
   });
 });
 

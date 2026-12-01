@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ContentCommandSchema, LayoutSaveSchema, UiCommandSchema } from '../../src/core/messaging';
+import { LIMITS } from '../../src/core/limits';
 import {
-  LIMITS,
   SettingsSchema,
   SiteConfigSchema,
   ThemeSchema,
   createSiteConfig,
   defaultSettings,
+  getSiteConfig,
+  type SitesRecord,
 } from '../../src/core/model';
 
 const validTheme = {
@@ -46,6 +48,12 @@ describe('ThemeSchema', () => {
     expect(ThemeSchema.safeParse({ ...validTheme, name: 'x'.repeat(41) }).success).toBe(false);
     expect(ThemeSchema.safeParse({ ...validTheme, id: 'has space' }).success).toBe(false);
   });
+
+  it('rejects ids that name Object.prototype members', () => {
+    for (const id of ['constructor', 'toString', 'valueOf', '__proto__', 'PROTOTYPE']) {
+      expect(ThemeSchema.safeParse({ ...validTheme, id }).success, id).toBe(false);
+    }
+  });
 });
 
 describe('SiteConfigSchema', () => {
@@ -72,6 +80,22 @@ describe('SiteConfigSchema', () => {
     expect(config.siteId).toBe('example.com');
     expect(config.enabled).toBe(false);
     expect(config.updatedAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it('rejects site ids that name Object.prototype members', () => {
+    for (const siteId of ['constructor', 'tostring', 'valueof', 'prototype']) {
+      expect(SiteConfigSchema.safeParse({ siteId }).success, siteId).toBe(false);
+    }
+  });
+
+  it('looks up configs by own property only', () => {
+    const sites: SitesRecord = {};
+    const config = createSiteConfig('example.com');
+    sites['example.com'] = config;
+    expect(getSiteConfig(sites, 'example.com')).toBe(config);
+    expect(getSiteConfig(sites, 'constructor')).toBeUndefined();
+    expect(getSiteConfig(sites, 'toString')).toBeUndefined();
+    expect(getSiteConfig({}, 'constructor')).toBeUndefined();
   });
 });
 

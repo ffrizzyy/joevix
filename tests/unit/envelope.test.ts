@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITS, createSiteConfig } from '../../src/core/model';
+import { LIMITS } from '../../src/core/limits';
+import { SCHEMA_VERSION, createSiteConfig } from '../../src/core/model';
 import { makeEnvelope, parseEnvelope } from '../../src/core/storage/envelope';
 import { BUILTIN_THEMES } from '../../src/core/theme/builtins';
 
@@ -41,9 +42,21 @@ describe('export envelope', () => {
     expect(parseEnvelope(JSON.stringify(envelope)).ok).toBe(false);
   });
 
+  it('rejects a backup from a newer schema before dropping fields', () => {
+    const envelope = {
+      ...makeEnvelope({ themes: [], sites: {} }),
+      schemaVersion: SCHEMA_VERSION + 1,
+    };
+    const result = parseEnvelope(JSON.stringify(envelope));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/newer version/i);
+  });
+
   it('rejects a theme with a script-ish color', () => {
     const envelope = makeEnvelope({
-      themes: [{ ...userTheme, colors: { ...userTheme.colors, text: 'url(https://evil.example)' } }],
+      themes: [
+        { ...userTheme, colors: { ...userTheme.colors, text: 'url(https://evil.example)' } },
+      ],
       sites: {},
     });
     const result = parseEnvelope(JSON.stringify(envelope));

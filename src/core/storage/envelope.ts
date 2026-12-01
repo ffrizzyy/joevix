@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { t } from '../i18n';
+import { LIMITS } from '../limits';
 import {
-  LIMITS,
   SCHEMA_VERSION,
   SettingsSchema,
   SitesRecordSchema,
@@ -39,9 +39,7 @@ export function makeEnvelope(input: {
   };
 }
 
-export type ParseResult =
-  | { ok: true; value: ExportEnvelope }
-  | { ok: false; error: string };
+export type ParseResult = { ok: true; value: ExportEnvelope } | { ok: false; error: string };
 
 /** Validates size first, then shape, then caps (spec 8.4). */
 export function parseEnvelope(text: string): ParseResult {
@@ -55,6 +53,15 @@ export function parseEnvelope(text: string): ParseResult {
     json = JSON.parse(text);
   } catch {
     return { ok: false, error: t('importInvalidJson') };
+  }
+
+  // Older versions only understood older shapes; silently dropping fields the
+  // user saved in a newer version would lose data.
+  if (typeof json === 'object' && json !== null) {
+    const version = (json as { schemaVersion?: unknown }).schemaVersion;
+    if (typeof version === 'number' && Number.isInteger(version) && version > SCHEMA_VERSION) {
+      return { ok: false, error: t('importNewerVersion') };
+    }
   }
 
   const parsed = EnvelopeSchema.safeParse(json);

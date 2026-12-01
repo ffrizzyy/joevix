@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LIMITS } from '../../src/core/limits';
 import { getBuiltinTheme } from '../../src/core/theme/builtins';
 import { draftFromTheme, draftToTheme } from '../../src/entrypoints/options/theme-editor';
 
@@ -45,5 +46,21 @@ describe('theme drafts', () => {
     const draft = draftFromTheme(dark);
     draft.colors.background = '#123456';
     expect(dark.colors.background).not.toBe('#123456');
+  });
+
+  it('keeps a duplicated name within the schema limit', () => {
+    const long = { ...dark, id: 'custom:long', builtin: false, name: 'x'.repeat(40) };
+    const draft = draftFromTheme(long, true);
+    expect(draft.name.length).toBe(LIMITS.themeNameChars);
+    expect(draftToTheme(draft, 'custom:copy').name).toHaveLength(LIMITS.themeNameChars);
+  });
+
+  it('clamps an over-long name when converting a draft', () => {
+    const theme = draftToTheme(
+      { id: null, name: ` ${'y'.repeat(60)} `, colors: dark.colors, font: dark.font },
+      'custom:long',
+    );
+    expect(theme.name).toHaveLength(LIMITS.themeNameChars);
+    expect(theme.name).not.toContain(' ');
   });
 });

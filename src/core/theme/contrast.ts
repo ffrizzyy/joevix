@@ -37,7 +37,7 @@ function check(
 
 /**
  * Evaluates every text pair the page actually renders (spec 6.6). Text on the
- * canvas alone is not enough: muted text and links sit on it too. The border
+ * canvas alone is not enough: muted text and links sit on cards too. The border
  * role is decorative on the page (spec 6.2), so it is not an AA text pair.
  */
 export function auditTheme(theme: Theme): ContrastCheck[] {
@@ -46,7 +46,9 @@ export function auditTheme(theme: Theme): ContrastCheck[] {
     check('text-on-background', 'Text on background', colors.text, colors.background),
     check('text-on-surface', 'Text on cards', colors.text, colors.surface),
     check('muted-on-background', 'Secondary text', colors.muted, colors.background),
+    check('muted-on-surface', 'Secondary text on cards', colors.muted, colors.surface),
     check('accent-on-background', 'Links', colors.accent, colors.background),
+    check('accent-on-surface', 'Links on cards', colors.accent, colors.surface),
   ];
 }
 
@@ -127,8 +129,9 @@ function parseHex(value: string) {
 /** Fixes every failing pair, mutating a copy of the theme's colors. */
 export function fixThemeContrast(theme: Theme): Theme {
   const colors = { ...theme.colors };
-  colors.text = fixOnSurfaces(colors.text, [colors.background, colors.surface]);
-  colors.muted = fixOnSurfaces(colors.muted, [colors.background]);
-  colors.accent = fixOnSurfaces(colors.accent, [colors.background]);
+  const surfaces = [colors.background, colors.surface];
+  colors.text = fixOnSurfaces(colors.text, surfaces);
+  colors.muted = fixOnSurfaces(colors.muted, surfaces);
+  colors.accent = fixOnSurfaces(colors.accent, surfaces);
   return { ...theme, colors };
 }

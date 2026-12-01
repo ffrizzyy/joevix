@@ -1,7 +1,9 @@
 import type { MessageKey } from './en';
+import { editId } from './edit/id';
 
 /** Bahasa Indonesia (NFR-09). Mirrors every key in `en.ts`. */
 export const id: Record<MessageKey, string> = {
+  ...editId,
   appName: 'Joevix',
   onThisSite: 'Di situs ini',
   theme: 'Tema',
@@ -32,25 +34,6 @@ export const id: Record<MessageKey, string> = {
   sectionsMissing: 'Beberapa bagian tidak ditemukan di halaman ini. Bagian lain tetap berfungsi.',
   adapterReload: 'Muat ulang halaman untuk mendeteksi bagian.',
   editNeedsEnabled: 'Aktifkan Joevix untuk situs ini guna mengedit tata letaknya.',
-  editTitle: 'Tata letak',
-  editDone: 'Selesai',
-  editUndo: 'Urungkan',
-  editRedo: 'Ulangi',
-  editReset: 'Atur ulang',
-  editSections: 'Bagian',
-  editHint: 'Seret bagian, atau gunakan tombol panah.',
-  editMoveUp: 'Pindahkan ke atas',
-  editMoveDown: 'Pindahkan ke bawah',
-  editHide: 'Sembunyikan',
-  editShow: 'Tampilkan',
-  editWidth: 'Lebar konten',
-  editCannotMove: 'Bagian ini tidak dapat dipindahkan di halaman ini.',
-  editNotFound: 'Tidak ditemukan di halaman ini',
-  editFailed: 'Tata letak tidak dapat disimpan. Tidak ada yang diubah.',
-  editSaving: 'Menyimpan…',
-  editMoved: 'Bagian dipindahkan ke posisi',
-  editHidden: 'Bagian disembunyikan',
-  editShown: 'Bagian ditampilkan',
   copyDiagnostics: 'Salin diagnostik',
   diagnosticsCopied: 'Diagnostik disalin.',
   copyFailed: 'Tidak dapat menyalin. Coba lagi.',
@@ -66,6 +49,7 @@ export const id: Record<MessageKey, string> = {
   errorGeneric: 'Terjadi kesalahan. Tidak ada yang diubah.',
   pageCannotBeThemed: 'Halaman ini tidak dapat diubah tampilannya.',
   pageCannotBeEdited: 'Halaman ini tidak dapat diedit.',
+  pageChanged: 'Halaman berubah. Buka kembali Joevix di halaman yang ingin diubah.',
   themeNoLongerExists: 'Tema itu tidak ada lagi.',
   needsAccess: 'Joevix memerlukan akses ke situs ini untuk mengubah tampilannya.',
   openPageFirst: 'Buka halaman terlebih dahulu.',
@@ -80,6 +64,8 @@ export const id: Record<MessageKey, string> = {
   importTooLarge: 'Berkas ini lebih besar dari 256 KB.',
   importInvalidJson: 'Berkas ini bukan JSON yang valid.',
   importInvalidBackup: 'Berkas ini bukan cadangan Joevix yang valid. Tidak ada yang diubah.',
+  importNewerVersion:
+    'Cadangan ini dibuat oleh versi Joevix yang lebih baru. Perbarui Joevix terlebih dahulu.',
   importTooManySites: 'Cadangan dapat memuat paling banyak 500 situs.',
   optionsTitle: 'Pengaturan Joevix',
   tabThemes: 'Tema',

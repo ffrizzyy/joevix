@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineUnlistedScript } from 'wxt/utils/define-unlisted-script';
-import { t } from '../core/i18n';
+import { isApplyPayload, isRecord } from '../core/apply-payload';
+import { t } from '../core/i18n-edit';
 import {
   containerSupportsOrder,
   detectSections,
@@ -37,7 +38,9 @@ let detection: AdapterDetection | null = null;
 let supportsOrder = false;
 let movable: string[] = [];
 let editSession: EditSessionHandle | null = null;
+let editSavePending = false;
 let pendingEdit = false;
+let applyGeneration = 0;
 let reportTimer: number | undefined;
 let lastReport = '';
 let observer: MutationObserver | null = null;
@@ -49,28 +52,6 @@ const sheets: Record<'theme' | 'layout' | 'edit', CSSStyleSheet | null> = {
   layout: null,
   edit: null,
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isApplyPayload(value: unknown): value is ApplyPayload {
-  if (!isRecord(value)) return false;
-  const config = value.config;
-  const theme = value.theme;
-  const system = value.system;
-  const configOk =
-    isRecord(config) && typeof config.enabled === 'boolean' && typeof config.siteId === 'string';
-  const themeOk = theme === null || (isRecord(theme) && isRecord(theme.colors));
-  const systemOk =
-    system === null || (isRecord(system) && isRecord(system.light) && isRecord(system.dark));
-  const adapter = value.adapter;
-  const adapterOk =
-    adapter === undefined ||
-    adapter === null ||
-    (isRecord(adapter) && typeof adapter.id === 'string' && Array.isArray(adapter.sections));
-  return configOk && themeOk && systemOk && adapterOk;
-}
 
 function chosenTheme(value: ApplyPayload): Theme | null {
   if (value.theme) return value.theme;
@@ -85,6 +66,9 @@ function attach(which: keyof typeof sheets, css: string): void {
   if (!sheet) {
     sheet = new CSSStyleSheet();
     sheets[which] = sheet;
+  }
+  // bfcache restores and pages that replace adoptedStyleSheets drop the sheet.
+  if (!document.adoptedStyleSheets.includes(sheet)) {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }
   sheet.replaceSync(css);
@@ -227,6 +211,7 @@ function markSections(): void {
 function clear(): void {
   editSession?.destroy();
   editSession = null;
+  editSavePending = false;
   pendingEdit = false;
   unmarkSections();
   detach('edit');
@@ -244,6 +229,7 @@ function endEdit(): void {
   if (!editSession) return;
   editSession.destroy();
   editSession = null;
+  editSavePending = false;
   unmarkSections();
   detach('edit');
   applySavedLayout();
@@ -251,7 +237,9 @@ function endEdit(): void {
 
 async function finishEdit(draft: LayoutDraft): Promise<void> {
   const session = editSession;
-  session?.setStatus(t('editSaving'));
+  if (!session || editSavePending) return;
+  editSavePending = true;
+  session.setStatus(t('editSaving'));
   const message: LayoutSave = {
     type: 'layout-save',
     order: draft.order,
@@ -267,8 +255,12 @@ async function finishEdit(draft: LayoutDraft): Promise<void> {
     saved = false;
   }
 
+  // A reset or a newer edit session must not be closed by this response.
+  if (editSession !== session) return;
+
   if (!saved) {
-    session?.setStatus(t('editFailed'), 'error');
+    editSavePending = false;
+    session.setStatus(t('editFailed'), 'error');
     return;
   }
   endEdit();
@@ -283,6 +275,7 @@ function startEdit(): boolean {
     pendingEdit = true;
     return true;
   }
+  editSavePending = false;
 
   refreshDetection();
   if (!detection || !detection.container) return false;
@@ -374,11 +367,14 @@ function ensureObserver(): void {
 }
 
 async function hello(): Promise<void> {
+  const generation = applyGeneration;
   try {
     const result = (await browser.runtime.sendMessage({
       type: 'content-hello',
       url: location.href,
     })) as Result<ApplyPayload | null> | undefined;
+
+    if (generation !== applyGeneration) return;
 
     if (result?.ok && result.data && isApplyPayload(result.data)) {
       payload = result.data;
@@ -406,6 +402,7 @@ function boot(): void {
     if (!isRecord(message) || typeof message.type !== 'string') return false;
 
     if (message.type === 'apply' && isApplyPayload(message.payload)) {
+      applyGeneration += 1;
       payload = message.payload;
       render();
       scheduleReport();
@@ -414,6 +411,7 @@ function boot(): void {
     }
 
     if (message.type === 'reset') {
+      applyGeneration += 1;
       clear();
       if (reportTimer !== undefined) window.clearTimeout(reportTimer);
       reportTimer = undefined;

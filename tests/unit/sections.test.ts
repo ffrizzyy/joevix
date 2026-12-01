@@ -59,14 +59,15 @@ describe('resolveHidden', () => {
 describe('buildLayoutCss', () => {
   const selectors = { lyrics: '.lyrics', related: '.related' };
 
-  it('hides sections with display none', () => {
+  it('hides sections with display none inside the container', () => {
     const css = buildLayoutCss({
       order: ['lyrics', 'related'],
       hidden: ['related'],
       selectors,
       containerSupportsOrder: false,
+      containerSelector: 'main',
     });
-    expect(css).toContain('.related { display: none !important; }');
+    expect(css).toContain(':is(main) .related { display: none !important; }');
     expect(css).not.toContain('order:');
   });
 
@@ -78,10 +79,28 @@ describe('buildLayoutCss', () => {
       containerSupportsOrder: true,
       containerSelector: 'main',
     });
-    expect(css).toContain('.related { order: 0 !important; }');
-    expect(css).toContain('.lyrics { order: 1 !important; }');
+    expect(css).toContain(':is(main) .related { order: 0 !important; }');
+    expect(css).toContain(':is(main) .lyrics { order: 1 !important; }');
     // The container's own display must not be rewritten.
     expect(css).not.toContain('display:');
+  });
+
+  it('skips rules when the container is missing or unsafe', () => {
+    const missing = buildLayoutCss({
+      order: ['lyrics'],
+      hidden: ['related'],
+      selectors,
+      containerSupportsOrder: true,
+    });
+    expect(missing).toBe('');
+    const unsafe = buildLayoutCss({
+      order: ['lyrics'],
+      hidden: ['related'],
+      selectors,
+      containerSupportsOrder: true,
+      containerSelector: 'main; body',
+    });
+    expect(unsafe).toBe('');
   });
 
   it('skips unsafe selectors instead of writing them', () => {
@@ -90,6 +109,7 @@ describe('buildLayoutCss', () => {
       hidden: ['bad'],
       selectors: { bad: 'div { color: red }' },
       containerSupportsOrder: true,
+      containerSelector: 'main',
     });
     expect(css).toBe('');
   });
@@ -107,8 +127,10 @@ describe('buildLayoutCss', () => {
     const lines = css.split('\n');
     expect(lines.every((line) => line.startsWith('html[data-joevix="on"] '))).toBe(true);
     expect(css).toContain('html[data-joevix="on"] main { max-width: 720px');
-    expect(css).toContain('html[data-joevix="on"] .lyrics { order: 1 !important; }');
-    expect(css).toContain('html[data-joevix="on"] .related { display: none !important; }');
+    expect(css).toContain('html[data-joevix="on"] :is(main) .lyrics { order: 1 !important; }');
+    expect(css).toContain(
+      'html[data-joevix="on"] :is(main) .related { display: none !important; }',
+    );
   });
 
   it('applies a reading width even when order is unsupported', () => {

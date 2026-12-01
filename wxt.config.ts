@@ -79,7 +79,11 @@ export default defineConfig({
       ? {
           optional_permissions: ['https://*/*', 'http://*/*'],
           browser_specific_settings: {
-            gecko: { id: 'joevix@local', strict_min_version: '128.0' },
+            gecko: {
+              id: 'joevix@local',
+              strict_min_version: '128.0',
+              data_collection_permissions: { required: ['none'] },
+            },
           },
         }
       : {

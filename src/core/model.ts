@@ -1,17 +1,8 @@
 import { z } from 'zod';
+import { LIMITS } from './limits';
 
 /** Bump when the stored shape changes. One migration per step (spec 5.4). */
 export const SCHEMA_VERSION = 1;
-
-export const LIMITS = {
-  themes: 100,
-  sites: 500,
-  importBytes: 256 * 1024,
-  totalSerializedBytes: 200 * 1024,
-  themeNameChars: 40,
-  sections: 100,
-  orderEntries: 100,
-} as const;
 
 export const STORAGE_KEYS = {
   meta: 'joevix:meta',
@@ -29,6 +20,25 @@ export const BUILTIN_THEME_IDS = [
 
 export type BuiltinThemeId = (typeof BUILTIN_THEME_IDS)[number];
 
+const RESERVED_KEYS = new Set([
+  '__proto__',
+  '__definegetter__',
+  '__definesetter__',
+  'constructor',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'prototype',
+  'tolocalestring',
+  'tostring',
+  'valueof',
+]);
+
+/** Keeps user-controlled ids from ever acting as an object-key lookup. */
+export function isReservedKey(value: string): boolean {
+  return RESERVED_KEYS.has(value.toLowerCase());
+}
+
 /** Colors are always normalized to lowercase #rrggbb, never raw user input. */
 export const HexColorSchema = z
   .string()
@@ -42,13 +52,15 @@ export const ThemeIdSchema = z
   .string()
   .min(1)
   .max(64)
-  .regex(/^[a-zA-Z0-9:_-]+$/, 'Invalid theme id');
+  .regex(/^[a-zA-Z0-9:_-]+$/, 'Invalid theme id')
+  .refine((id) => !isReservedKey(id), 'Reserved theme id');
 
 export const SiteIdSchema = z
   .string()
   .min(1)
   .max(253)
-  .regex(/^[a-z0-9.-]+$/, 'Invalid site id');
+  .regex(/^[a-z0-9.-]+$/, 'Invalid site id')
+  .refine((id) => !isReservedKey(id), 'Reserved site id');
 
 export const ThemeFontSchema = z.object({
   family: FontFamilySchema.default('system'),
@@ -121,6 +133,11 @@ export const SitesRecordSchema = z.record(SiteIdSchema, SiteConfigSchema);
 
 export type SitesRecord = z.infer<typeof SitesRecordSchema>;
 
+/** Own-property lookup: a hostname like `constructor` must not hit the prototype. */
+export function getSiteConfig(sites: SitesRecord, siteId: string): SiteConfig | undefined {
+  return Object.hasOwn(sites, siteId) ? sites[siteId] : undefined;
+}
+
 export type Store = {
   meta: Meta;
   settings: Settings;
@@ -132,10 +149,7 @@ export function defaultSettings(): Settings {
   return SettingsSchema.parse({});
 }
 
-export function createSiteConfig(
-  siteId: string,
-  overrides: Partial<SiteConfig> = {},
-): SiteConfig {
+export function createSiteConfig(siteId: string, overrides: Partial<SiteConfig> = {}): SiteConfig {
   return SiteConfigSchema.parse({ siteId, updatedAt: Date.now(), ...overrides });
 }
 

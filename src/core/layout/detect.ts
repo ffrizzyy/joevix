@@ -31,9 +31,17 @@ function query(root: ParentNode, selector: string): Element | null {
   }
 }
 
+/** Detection only needs enough matches to report and mark a section. */
+export const MAX_SECTION_MATCHES = 32;
+
 function queryAll(root: ParentNode, selector: string): Element[] {
   try {
-    return [...root.querySelectorAll(selector)];
+    const elements: Element[] = [];
+    for (const element of root.querySelectorAll(selector)) {
+      elements.push(element);
+      if (elements.length >= MAX_SECTION_MATCHES) break;
+    }
+    return elements;
   } catch {
     return [];
   }

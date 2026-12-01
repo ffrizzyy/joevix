@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { browser } from 'wxt/browser';
 import { t, type MessageKey } from '../../core/i18n';
@@ -44,6 +44,7 @@ export function App() {
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [previewed, setPreviewed] = useState(0);
+  const previewRequest = useRef(0);
 
   const builtins = themes.filter((theme) => theme.builtin);
   const custom = themes.filter((theme) => !theme.builtin);
@@ -70,15 +71,21 @@ export function App() {
   // The draft is kept when another tab is opened, but the pages are restored.
   useEffect(() => {
     if (!draft || tab !== 'themes') return;
+    const request = ++previewRequest.current;
     const timer = setTimeout(() => {
       void send<{ previewed: number }>({
         type: 'preview-theme',
         theme: draftToTheme(draft),
       }).then((response) => {
-        if (response.ok) setPreviewed(response.data.previewed);
+        if (response.ok && request === previewRequest.current) {
+          setPreviewed(response.data.previewed);
+        }
       });
     }, 120);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      previewRequest.current += 1;
+    };
   }, [draft, tab]);
 
   useEffect(() => {

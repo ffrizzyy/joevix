@@ -65,18 +65,19 @@ describe('contrastRatio', () => {
   });
 
   it('is symmetric', () => {
-    expect(contrastRatio('#123456', '#abcdef')).toBeCloseTo(
-      contrastRatio('#abcdef', '#123456'),
-      6,
-    );
+    expect(contrastRatio('#123456', '#abcdef')).toBeCloseTo(contrastRatio('#abcdef', '#123456'), 6);
   });
 
   it('returns 1 for invalid colors', () => {
     expect(contrastRatio('nope', '#ffffff')).toBe(1);
   });
 
-  it('formats to one decimal', () => {
-    expect(formatRatio(4.456)).toBe('4.5:1');
+  it('floors to one decimal so 4.49 never reads as passing', () => {
+    expect(formatRatio(4.456)).toBe('4.4:1');
+    expect(formatRatio(4.499)).toBe('4.4:1');
+    expect(formatRatio(4.5)).toBe('4.5:1');
+    expect(formatRatio(10)).toBe('10.0:1');
+    expect(formatRatio(0)).toBe('1.0:1');
   });
 
   it('picks readable ink', () => {

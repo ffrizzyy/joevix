@@ -35,8 +35,7 @@ const BANNED_SYNTAX = [
     message: 'Dynamic image loads are a network channel (NFR-06).',
   },
   {
-    selector:
-      "CallExpression[callee.object.name='navigator'][callee.property.name='sendBeacon']",
+    selector: "CallExpression[callee.object.name='navigator'][callee.property.name='sendBeacon']",
     message: 'Joevix makes no network requests (NFR-06).',
   },
   {

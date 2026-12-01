@@ -81,10 +81,14 @@ export function buildLayoutCss(input: LayoutInput): string {
     input.containerSelector && isSafeSelector(input.containerSelector)
       ? input.containerSelector
       : null;
+  // Section selectors are relative to the container; without one they could
+  // match unrelated elements elsewhere on the page.
+  if (!container) return '';
+  const inside = (selector: string): string => `:is(${container}) ${selector}`;
 
   // Never restyle the container itself: `order` already works in any flex or
   // grid parent, and turning a block into flex can break a site's layout.
-  if (container && input.contentWidthPx !== undefined) {
+  if (input.contentWidthPx !== undefined) {
     const width = Math.round(input.contentWidthPx);
     if (Number.isFinite(width) && width >= WIDTH_MIN && width <= WIDTH_MAX) {
       blocks.push(
@@ -98,13 +102,13 @@ export function buildLayoutCss(input: LayoutInput): string {
     const selector = input.selectors[key];
     if (!selector || !isSafeSelector(selector)) return;
     if (input.hidden.includes(key)) return;
-    blocks.push(`${selector} { order: ${index} !important; }`);
+    blocks.push(`${inside(selector)} { order: ${index} !important; }`);
   });
 
   for (const key of input.hidden) {
     const selector = input.selectors[key];
     if (!selector || !isSafeSelector(selector)) continue;
-    blocks.push(`${selector} { display: none !important; }`);
+    blocks.push(`${inside(selector)} { display: none !important; }`);
   }
 
   return blocks.map((block) => `${scope}${block}`).join('\n');

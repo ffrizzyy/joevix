@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isSupportedUrl, parseSiteUrl, siteIdFromHostname } from '../../src/core/site';
+import {
+  isSupportedUrl,
+  originFromMatchPattern,
+  parseSiteUrl,
+  siteIdFromHostname,
+  siteIdFromMatchPattern,
+} from '../../src/core/site';
 
 describe('siteIdFromHostname', () => {
   it('lowercases and strips one www', () => {
@@ -46,5 +52,19 @@ describe('parseSiteUrl', () => {
   it('answers isSupportedUrl', () => {
     expect(isSupportedUrl('https://example.com')).toBe(true);
     expect(isSupportedUrl('about:blank')).toBe(false);
+  });
+});
+
+describe('host permission patterns', () => {
+  it('maps exact origin patterns back to their site', () => {
+    expect(siteIdFromMatchPattern('https://www.example.com/*')).toBe('example.com');
+    expect(siteIdFromMatchPattern('http://a-b.com/*')).toBe('a-b.com');
+    expect(originFromMatchPattern('https://www.example.com/*')).toBe('https://www.example.com');
+  });
+
+  it('ignores wildcard and malformed patterns', () => {
+    expect(siteIdFromMatchPattern('https://*.example.com/*')).toBeNull();
+    expect(siteIdFromMatchPattern('https://example.com/path')).toBeNull();
+    expect(originFromMatchPattern('*://*/*')).toBeNull();
   });
 });

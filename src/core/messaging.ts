@@ -3,6 +3,7 @@ import { AdapterSchema } from './layout/adapter';
 import {
   SettingsSchema,
   SiteConfigSchema,
+  SiteIdSchema,
   ThemeIdSchema,
   ThemeSchema,
   type Settings,
@@ -48,7 +49,7 @@ export const UiCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delete-theme'), themeId: ThemeIdSchema }),
   z.object({ type: z.literal('preview-theme'), theme: ThemeSchema }),
   z.object({ type: z.literal('end-preview') }),
-  z.object({ type: z.literal('delete-site'), siteId: z.string().min(1).max(253) }),
+  z.object({ type: z.literal('delete-site'), siteId: SiteIdSchema }),
   z.object({ type: z.literal('export-data') }),
   z.object({
     type: z.literal('import-data'),

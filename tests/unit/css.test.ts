@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_THEMES } from '../../src/core/theme/builtins';
-import { buildThemeCss, fontStack, scopeSelector, THEME_ATTR } from '../../src/core/theme/css';
+import {
+  buildThemeCss,
+  colorScheme,
+  fontStack,
+  scopeSelector,
+  THEME_ATTR,
+} from '../../src/core/theme/css';
 import type { Theme } from '../../src/core/model';
 
 const theme = BUILTIN_THEMES[1]!;
+
+function custom(background: string): Theme {
+  return {
+    ...BUILTIN_THEMES[0]!,
+    mode: 'custom',
+    colors: { ...BUILTIN_THEMES[0]!.colors, background },
+  };
+}
 
 describe('buildThemeCss', () => {
   it('scopes everything under the attribute', () => {
@@ -22,6 +36,13 @@ describe('buildThemeCss', () => {
   it('sets the color scheme for dark themes', () => {
     expect(buildThemeCss(theme)).toContain('color-scheme: dark');
     expect(buildThemeCss(BUILTIN_THEMES[0]!)).toContain('color-scheme: light');
+  });
+
+  it('derives the color scheme from a custom canvas', () => {
+    expect(colorScheme(custom('#101010'))).toBe('dark');
+    expect(colorScheme(custom('#fafafa'))).toBe('light');
+    expect(buildThemeCss(custom('#000000'))).toContain('color-scheme: dark');
+    expect(colorScheme(BUILTIN_THEMES[3]!)).toBe('dark');
   });
 
   it('cannot emit urls, imports, or attr()', () => {

@@ -118,6 +118,27 @@ describe('edit session', () => {
     expect(onDone).toHaveBeenCalledWith({ order: ['b', 'a', 'c'], hidden: [], widthPx: 720 });
   });
 
+  it('saves the undone or redone draft when Done is clicked', () => {
+    const { shadow, onDone } = setup();
+    click(shadow, 'up', 'b');
+    click(shadow, 'undo');
+    click(shadow, 'done');
+    expect(onDone).toHaveBeenLastCalledWith({
+      order: ['a', 'b', 'c'],
+      hidden: [],
+      widthPx: 720,
+    });
+
+    onDone.mockClear();
+    click(shadow, 'redo');
+    click(shadow, 'done');
+    expect(onDone).toHaveBeenLastCalledWith({
+      order: ['b', 'a', 'c'],
+      hidden: [],
+      widthPx: 720,
+    });
+  });
+
   it('cancels on Escape', () => {
     const { onCancel } = setup();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_THEMES, getBuiltinTheme, isBuiltinId, systemTheme } from '../../src/core/theme/builtins';
+import {
+  BUILTIN_THEMES,
+  getBuiltinTheme,
+  isBuiltinId,
+  systemTheme,
+} from '../../src/core/theme/builtins';
 import { ThemeSchema } from '../../src/core/model';
 import { COLOR_ROLES } from '../../src/core/theme/roles';
 

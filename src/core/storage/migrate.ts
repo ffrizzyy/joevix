@@ -37,7 +37,10 @@ function parseSites(value: unknown): SitesRecord {
   const sites: SitesRecord = {};
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const parsed = SiteConfigSchema.safeParse({ ...(item as Record<string, unknown>), siteId: key });
+    const parsed = SiteConfigSchema.safeParse({
+      ...(item as Record<string, unknown>),
+      siteId: key,
+    });
     if (parsed.success) sites[key] = parsed.data;
   }
   return sites;

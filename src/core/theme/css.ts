@@ -1,11 +1,10 @@
 import type { Theme, ThemeFont } from '../model';
-import { normalizeColor } from './color';
+import { normalizeColor, readableInk } from './color';
 
 export const THEME_ATTR = 'data-joevix';
 
 const FONT_STACKS: Record<ThemeFont['family'], string> = {
-  system:
-    "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  system: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   serif: "ui-serif, Georgia, 'Times New Roman', serif",
   mono: "ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace",
 };
@@ -53,17 +52,24 @@ export function scopeSelector(attrValue = 'on'): string {
   return `html[${THEME_ATTR}="${attrValue}"]`;
 }
 
+/** Custom themes derive the scheme from their canvas; built-ins follow suit. */
+export function colorScheme(theme: Theme): 'light' | 'dark' {
+  return readableInk(theme.colors.background) === '#ffffff' ? 'dark' : 'light';
+}
+
 /**
  * Full page theme. `!important` is limited to paint and type properties so the
  * site's own layout and behavior keep working.
  */
 export function buildThemeCss(theme: Theme): string {
   const scope = scopeSelector();
-  const vars = themeVariables(theme).map((line) => `  ${line}`).join('\n');
+  const vars = themeVariables(theme)
+    .map((line) => `  ${line}`)
+    .join('\n');
 
   return `${scope} {
 ${vars}
-  color-scheme: ${theme.mode === 'dark' ? 'dark' : 'light'};
+  color-scheme: ${colorScheme(theme)};
   background-color: var(--jx-bg) !important;
   color: var(--jx-text) !important;
 }

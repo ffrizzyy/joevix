@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isReservedKey } from '../model';
 import { isSafeSelector } from './sections';
 
 /**
@@ -21,7 +22,8 @@ export const AdapterSectionSchema = z.object({
     .string()
     .min(1)
     .max(64)
-    .regex(/^[a-z0-9_-]+$/),
+    .regex(/^[a-z0-9_-]+$/)
+    .refine((key) => !isReservedKey(key), 'Reserved section key'),
   label: z.string().min(1).max(60),
   selector: z.string().min(1).max(300),
   defaultHidden: z.boolean().optional(),

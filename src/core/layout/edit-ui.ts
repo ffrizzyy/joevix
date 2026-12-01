@@ -1,4 +1,5 @@
-import { currentLocale, t } from '../i18n';
+import { t } from '../i18n-edit';
+import { currentLocale } from '../locale';
 import type { DetectedSection } from './detect';
 import {
   canRedo,
@@ -554,6 +555,7 @@ export function startEditSession(options: EditSessionOptions): EditSessionHandle
 
   function step(direction: -1 | 1): void {
     history = direction < 0 ? undo(history) : redo(history);
+    label = history.present;
     options.onChange(history.present);
     render();
   }
