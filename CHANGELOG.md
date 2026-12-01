@@ -3,6 +3,14 @@
 All notable changes to Joevix are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
 
+## [1.0.4] — 2026-12-01
+
+### Fixed
+
+- The toolbar popup no longer collapses into a one-word-per-line column. The shell keeps a
+  320 px minimum width, so the browser's narrow popup measurement cannot shrink the layout
+  below a usable size; the accessibility E2E suite now pins that floor.
+
 ## [1.0.3] — 2026-12-01
 
 ### Changed

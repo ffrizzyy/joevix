@@ -75,6 +75,13 @@ test.describe('accessibility and first run', () => {
     );
     expect(overflows).toBe(false);
 
+    // Chrome measures the popup at its own narrow viewport; the floor keeps
+    // the layout from collapsing to one-word-per-line min-content.
+    await popup.setViewportSize({ width: 96, height: 600 });
+    const width = await popup.evaluate(() => document.body.getBoundingClientRect().width);
+    expect(width).toBeGreaterThanOrEqual(320);
+    await popup.setViewportSize({ width: 320, height: 600 });
+
     const violations = await runAxe(popup);
     expect(violations).toEqual([]);
     await popup.close();
