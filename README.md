@@ -1,8 +1,16 @@
 # Joevix
 
+[![WXT](https://img.shields.io/badge/built%20with-WXT-0F172A)](https://wxt.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4)
+![no network](https://img.shields.io/badge/network-none-success)
+[![License](https://img.shields.io/github/license/ffrizzyy/joevix)](./LICENSE)
+
 Restyle and rearrange the pages you visit — on your own screen only. Joevix is a Manifest V3
 browser extension with no network code, no accounts, and no analytics. Version **1.0.4** is the
 current packaged release for Chrome, Edge, Brave, and Firefox.
+
+![Joevix toolbar popup — theme picker, text size, and per-site layout editing](docs/screenshots/popup.png)
 
 The full specification is in [`joevix-extension-spec.md`](./joevix-extension-spec.md) (v0.2).
 
