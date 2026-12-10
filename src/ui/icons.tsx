@@ -13,12 +13,23 @@ function icon(size: number, children: JSX.Element | JSX.Element[]): JSX.Element 
 export function IconMark({ size = 28 }: IconProps): JSX.Element {
   return (
     <svg class="mark-icon" width={size} height={size} viewBox="0 0 128 128" aria-hidden="true">
-      <path d="M64 4a60 60 0 0 0 0 120Z" fill="#1f252b" />
-      <path d="M64 4a60 60 0 0 1 0 120Z" fill="#e8eef1" />
-      <circle cx="64" cy="64" r="59.25" fill="none" stroke="#7a8691" strokeWidth={2.5} />
-      <circle cx="36" cy="64" r="14" fill="#7fb6a6" />
-      <circle cx="92" cy="64" r="14" fill="#1f252b" />
+      <path d="M64 4a60 60 0 0 0 0 120Z" fill="#2b211b" />
+      <path d="M64 4a60 60 0 0 1 0 120Z" fill="#fff3e5" />
+      <circle cx="64" cy="64" r="59.25" fill="none" stroke="#bca38f" strokeWidth={2.5} />
+      <circle cx="36" cy="64" r="14" fill="#e4572e" />
+      <circle cx="92" cy="64" r="14" fill="#2b211b" />
     </svg>
+  );
+}
+
+export function IconSparkle({ size = 16 }: IconProps): JSX.Element {
+  return icon(
+    size,
+    <path
+      d="M12 3.5c.7 4.3 3.2 6.8 7.5 7.5-4.3.7-6.8 3.2-7.5 7.5-.7-4.3-3.2-6.8-7.5-7.5 4.3-.7 6.8-3.2 7.5-7.5Z"
+      fill="currentColor"
+      stroke="none"
+    />,
   );
 }
 

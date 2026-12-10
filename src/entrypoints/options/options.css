@@ -24,8 +24,8 @@ body {
 }
 
 .masthead h1 {
-  font-size: 24px;
-  letter-spacing: -0.015em;
+  font-size: 26px;
+  letter-spacing: -0.01em;
 }
 
 .counts {
@@ -37,10 +37,10 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 10px;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-sm);
+  border-radius: 999px;
   background: var(--jx-surface);
   color: var(--jx-muted);
   font-size: 12px;
@@ -49,11 +49,11 @@ body {
 
 .tabs {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   margin-top: 20px;
   padding: 4px;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-lg);
+  border-radius: 999px;
   background: var(--jx-surface);
   overflow-x: auto;
 }
@@ -62,9 +62,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border: 0;
-  border-radius: var(--jx-radius-md);
+  border-radius: 999px;
   background: none;
   color: var(--jx-muted);
   font-size: 13px;
@@ -78,7 +78,7 @@ body {
 
 .tab[aria-selected='true'] {
   background: var(--jx-accent-weak);
-  color: var(--jx-accent);
+  color: var(--jx-accent-strong);
   font-weight: 600;
 }
 
@@ -101,7 +101,9 @@ body {
 }
 
 .section-title {
-  font-size: 15px;
+  font-family: var(--jx-font-display);
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .tight {
@@ -116,8 +118,9 @@ body {
 .card {
   padding: 16px;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-lg);
+  border-radius: var(--jx-radius-xl);
   background: var(--jx-surface);
+  box-shadow: 0 2px 0 var(--jx-border);
 }
 
 .card p {
@@ -203,7 +206,7 @@ body {
   width: 32px;
   min-height: 32px;
   height: 32px;
-  border-radius: var(--jx-radius-md);
+  border-radius: 999px;
 }
 
 .row {
@@ -225,8 +228,9 @@ body {
   padding: 0;
   list-style: none;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-lg);
+  border-radius: var(--jx-radius-xl);
   background: var(--jx-surface);
+  box-shadow: 0 2px 0 var(--jx-border);
   overflow: hidden;
 }
 
@@ -247,7 +251,7 @@ body {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--jx-radius-md);
+  border-radius: 999px;
   background: var(--jx-key);
   color: var(--jx-muted);
 }
@@ -263,8 +267,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
-  border-radius: var(--jx-radius-sm);
+  padding: 3px 9px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
@@ -453,19 +457,22 @@ body {
   align-items: stretch;
   padding: 7px 7px 8px;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-md);
+  border-radius: var(--jx-radius-lg);
   background: var(--jx-surface);
+  box-shadow: 0 2px 0 var(--jx-border);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
   transition:
     transform var(--jx-duration-press) var(--jx-ease-out),
     background-color var(--jx-duration-ui) ease,
-    border-color var(--jx-duration-ui) ease;
+    border-color var(--jx-duration-ui) ease,
+    box-shadow var(--jx-duration-ui) ease;
 }
 
 .preset:active {
   transform: scale(0.98);
+  box-shadow: 0 1px 0 var(--jx-border);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -497,9 +504,9 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 7px 12px;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-md);
+  border-radius: 999px;
   background: transparent;
   font-size: 12.5px;
   cursor: pointer;
@@ -531,7 +538,7 @@ body {
   height: 14px;
   flex-shrink: 0;
   border: 1px solid var(--jx-border-strong);
-  border-radius: var(--jx-radius-sm);
+  border-radius: 999px;
 }
 
 .range {
@@ -644,15 +651,16 @@ body {
 .preview {
   padding: 18px;
   border: 1px solid var(--jx-border);
-  border-radius: var(--jx-radius-lg);
+  border-radius: var(--jx-radius-xl);
 }
 
 .preview h4 {
   margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 500;
+  font-family: var(--jx-font-display);
+  font-size: 21px;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .preview p {
@@ -685,7 +693,7 @@ body {
   display: inline-flex;
   overflow: hidden;
   border: 1px solid var(--jx-control-border);
-  border-radius: var(--jx-radius-md);
+  border-radius: 999px;
 }
 
 .segment {

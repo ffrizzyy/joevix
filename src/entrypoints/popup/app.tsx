@@ -17,6 +17,7 @@ import {
   IconPower,
   IconReset,
   IconShield,
+  IconSparkle,
   IconX,
 } from '../../ui/icons';
 import { themeLabel } from '../../ui/theme-name';
@@ -276,6 +277,7 @@ export function App() {
             <section class="section welcome" aria-labelledby="welcome-title">
               <div class="section-head">
                 <h2 id="welcome-title" class="heading">
+                  <IconSparkle size={14} />
                   {t('welcomeTitle')}
                 </h2>
                 <button

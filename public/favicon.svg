@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Joevix">
   <title>Joevix (16 and 32 px)</title>
-  <path d="M64 2A62 62 0 0 0 64 126Z" fill="#1F252B"/>
-  <path d="M64 2A62 62 0 0 1 64 126Z" fill="#E8EEF1"/>
-  <circle cx="64" cy="64" r="60.25" fill="none" stroke="#7A8691" stroke-width="4"/>
-  <circle cx="34" cy="64" r="19" fill="#7FB6A6"/>
-  <circle cx="94" cy="64" r="19" fill="#1F252B"/>
+  <path d="M64 2A62 62 0 0 0 64 126Z" fill="#2B211B"/>
+  <path d="M64 2A62 62 0 0 1 64 126Z" fill="#FFF3E5"/>
+  <circle cx="64" cy="64" r="60.25" fill="none" stroke="#BCA38F" stroke-width="4"/>
+  <circle cx="34" cy="64" r="19" fill="#E4572E"/>
+  <circle cx="94" cy="64" r="19" fill="#2B211B"/>
 </svg>

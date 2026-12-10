@@ -86,6 +86,13 @@ export async function openCommands(context: BrowserContext, extensionId: string)
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   await page.waitForSelector('h1');
+  // State arrives after first paint; interacting mid-render stalls input and
+  // makes the press/hover timing contract flaky.
+  await page.waitForSelector('.theme-card');
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
   return page;
 }
 

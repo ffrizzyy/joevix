@@ -3,6 +3,20 @@
 All notable changes to Joevix are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
 
+## [1.0.5] — 2026-12-11
+
+### Changed
+
+- Popup, options pages, theme editor, and the in-page edit bar adopt the warm "Playful" look:
+  cream and cocoa surfaces, coral accents with amber and mint highlights, rounded display
+  headings, pill controls, and softly raised cards.
+- The logo mark, favicon, and extension icons switch to cocoa/cream halves with a coral dot.
+
+### Fixed
+
+- E2E helpers wait for the options theme grid before interacting, removing a first-render race
+  that occasionally broke the press-feedback and hover design checks.
+
 ## [1.0.4] — 2026-12-01
 
 ### Fixed
