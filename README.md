@@ -8,7 +8,7 @@
 
 Restyle and rearrange the pages you visit — on your own screen only. Joevix is a Manifest V3
 browser extension with no network code, no accounts, and no analytics. Version **1.0.4** is the
-current packaged release for Chrome, Edge, Brave, and Firefox.
+current packaged release for Chrome, Edge, Brave, and Firefox. Specifically built to help me access Genius that doesn't have dark mode.
 
 ![Joevix toolbar popup — theme picker, text size, and per-site layout editing](docs/screenshots/popup.png)
 
