@@ -26,6 +26,7 @@ import {
   createSiteConfig,
   defaultSettings,
   getSiteConfig,
+  resolveLayout,
   type Settings,
   type SiteConfig,
   type Store,
@@ -237,6 +238,7 @@ function buildPayload(store: Store, config: SiteConfig, url: string): ApplyPaylo
       : { ...theme, font: { ...theme.font, sizePx: config.fontSizePx } };
 
   const adapter = adapterForUrl(url);
+  const layout = resolveLayout(config.layout, store.settings.defaultLayout);
 
   if (config.themeId === 'system') {
     return {
@@ -244,6 +246,7 @@ function buildPayload(store: Store, config: SiteConfig, url: string): ApplyPaylo
       theme: null,
       system: { light: withFont(systemTheme('light')), dark: withFont(systemTheme('dark')) },
       adapter,
+      layout,
     };
   }
 
@@ -252,6 +255,7 @@ function buildPayload(store: Store, config: SiteConfig, url: string): ApplyPaylo
     theme: withFont(findTheme(config.themeId, store.themes) ?? getBuiltinTheme('builtin:light')!),
     system: null,
     adapter,
+    layout,
   };
 }
 
@@ -396,7 +400,13 @@ async function handleSiteState(
     adapterAvailable: adapter !== null,
     adapterId: adapter?.id ?? null,
     sections: report
-      ? { found: report.found, missing: report.missing, reorderable: report.reorderable }
+      ? {
+          found: report.found,
+          missing: report.missing,
+          reorderable: report.reorderable,
+          layoutApplied: report.layoutApplied,
+          layoutSkipped: report.layoutSkipped,
+        }
       : null,
   });
 }
@@ -427,6 +437,25 @@ async function handleUi(
       return mutateSite(target, (config) => ({ ...config, fontSizePx: command.sizePx }), {
         after: async () => syncTab(target.tabId, target.url),
       });
+    }
+
+    case 'set-layout': {
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
+      return mutateSite(target, (config) => ({ ...config, layout: command.layout }), {
+        after: async () => syncTab(target.tabId, target.url),
+      });
+    }
+
+    case 'set-default-layout': {
+      await updateStore((store) => ({
+        result: null,
+        changes: {
+          settings: { ...store.settings, defaultLayout: command.layout },
+        },
+      }));
+      await syncAllTabs();
+      return ok({ defaultLayout: command.layout });
     }
 
     case 'set-enabled': {
@@ -562,6 +591,7 @@ async function handleUi(
           theme: command.theme,
           system: null,
           adapter: adapterForUrl(tab.url),
+          layout: resolveLayout(config.layout, store.settings.defaultLayout),
         };
         let delivered = await sendToTab(tab.id, { type: 'apply', payload });
         if (!delivered) {
@@ -657,12 +687,20 @@ async function handleUi(
               .filter((section) => report.missingKeys.includes(section.key))
               .map((section) => section.label)
           : [];
+      const current = await readStore();
+      const layout = parsed
+        ? resolveLayout(
+            getSiteConfig(current.sites, parsed.siteId)?.layout,
+            current.settings.defaultLayout,
+          )
+        : 'single';
 
       return ok<Diagnostics>({
         version: browser.runtime.getManifest().version,
         siteId: parsed?.siteId ?? null,
         adapterId: adapter?.id ?? null,
         adapterVersion: adapter?.schemaVersion ?? null,
+        layout,
         hasReport: report !== undefined,
         sectionsFound: report?.found ?? 0,
         sectionsMissing: missingLabels,

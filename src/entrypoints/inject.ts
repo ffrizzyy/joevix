@@ -5,6 +5,7 @@ import { t } from '../core/i18n-edit';
 import {
   containerSupportsOrder,
   detectSections,
+  planLayoutPreset,
   summarizeDetection,
   type AdapterDetection,
 } from '../core/layout/detect';
@@ -134,6 +135,13 @@ function applyLayout(draft: LayoutDraft, withOrder: boolean): void {
   const selectors: Record<string, string> = {};
   for (const section of detection.sections) selectors[section.key] = section.selector;
 
+  const plan = planLayoutPreset(
+    payload?.layout ?? 'single',
+    detection,
+    draft.hidden,
+    draft.order,
+  );
+
   const css = buildLayoutCss({
     order: withOrder ? draft.order : [],
     hidden: draft.hidden,
@@ -144,6 +152,8 @@ function applyLayout(draft: LayoutDraft, withOrder: boolean): void {
     // 720 is the natural default: leave the page's own width alone until the
     // user actually picks a different reading width.
     contentWidthPx: draft.widthPx === WIDTH_DEFAULT ? undefined : draft.widthPx,
+    layout: payload?.layout ?? 'single',
+    placeable: plan.applied ? plan.placeable : [],
   });
 
   if (css) attach('layout', css);
@@ -334,22 +344,42 @@ function scheduleReport(): void {
   }, 100);
 }
 
-function reportSections(): void {
+function buildReport(): SectionReport {
   const adapter = payload?.adapter ?? null;
   const summary = adapter && detection ? summarizeDetection(detection) : null;
-  const report: SectionReport = {
+  const draft = currentDraft();
+  const plan =
+    adapter && detection && payload
+      ? planLayoutPreset(payload.layout, detection, draft.hidden, draft.order)
+      : null;
+  return {
     type: 'section-report',
     adapterId: adapter?.id ?? null,
     found: summary?.found ?? 0,
     missing: summary?.missing ?? 0,
     reorderable: summary?.reorderable ?? 0,
     missingKeys: detection?.missing ?? [],
+    layoutApplied: plan?.applied ?? false,
+    layoutSkipped: plan?.skipped.length ?? 0,
   };
+}
 
+function reportSections(): void {
+  const report = buildReport();
   const serialized = JSON.stringify(report);
   if (serialized === lastReport) return;
   lastReport = serialized;
   void browser.runtime.sendMessage(report).catch(() => undefined);
+}
+
+/** Sends the report and resolves once the worker recorded it, before a command acks. */
+async function reportSectionsNow(): Promise<void> {
+  const report = buildReport();
+  const serialized = JSON.stringify(report);
+  if (serialized !== lastReport) {
+    lastReport = serialized;
+    await browser.runtime.sendMessage(report).catch(() => undefined);
+  }
 }
 
 function ensureObserver(): void {
@@ -405,9 +435,28 @@ function boot(): void {
       applyGeneration += 1;
       payload = message.payload;
       render();
-      scheduleReport();
-      sendResponse({ ok: true });
-      return false;
+      if (document.readyState === 'loading') {
+        scheduleReport();
+        sendResponse({ ok: true });
+        return false;
+      }
+      // Already parsed: apply against fresh DOM and record the report before
+      // acknowledging, so a popup refresh sees the new preset status at once.
+      if (reportTimer !== undefined) {
+        window.clearTimeout(reportTimer);
+        reportTimer = undefined;
+      }
+      refreshDetection();
+      if (pendingEdit) {
+        pendingEdit = false;
+        if (startEdit()) {
+          sendResponse({ ok: true });
+          return false;
+        }
+      }
+      if (!editSession) applySavedLayout();
+      void reportSectionsNow().finally(() => sendResponse({ ok: true }));
+      return true;
     }
 
     if (message.type === 'reset') {

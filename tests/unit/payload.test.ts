@@ -15,18 +15,28 @@ const adapter = {
 };
 
 function payload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return { config, theme, system: null, adapter, ...overrides };
+  return { config, theme, system: null, adapter, layout: 'single', ...overrides };
 }
 
 describe('isApplyPayload', () => {
   it('accepts a complete payload', () => {
-    const valid: ApplyPayload = { config, theme, system: null, adapter };
+    const valid: ApplyPayload = { config, theme, system: null, adapter, layout: 'single' };
     expect(isApplyPayload(valid)).toBe(true);
     expect(isApplyPayload(payload({ adapter: null }))).toBe(true);
     expect(isApplyPayload(payload({ adapter: undefined }))).toBe(true);
     expect(isApplyPayload(payload({ theme: null, system: { light: theme, dark: theme } }))).toBe(
       true,
     );
+    expect(isApplyPayload(payload({ layout: 'two' }))).toBe(true);
+    expect(isApplyPayload(payload({ layout: 'focus' }))).toBe(true);
+  });
+
+  it('requires a known layout preset', () => {
+    expect(isApplyPayload(payload({ layout: undefined }))).toBe(false);
+    expect(isApplyPayload(payload({ layout: null }))).toBe(false);
+    expect(isApplyPayload(payload({ layout: 'wide' }))).toBe(false);
+    expect(isApplyPayload(payload({ config: { ...config, layout: 'grid' } }))).toBe(false);
+    expect(isApplyPayload(payload({ config: { ...config, layout: null } }))).toBe(true);
   });
 
   it('requires a theme or a full system pair', () => {

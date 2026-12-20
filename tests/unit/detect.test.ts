@@ -7,6 +7,7 @@ import {
   containerSupportsOrder,
   detectSections,
   MAX_SECTION_MATCHES,
+  planLayoutPreset,
   summarizeDetection,
 } from '../../src/core/layout/detect';
 
@@ -140,5 +141,81 @@ describe('containerSupportsOrder', () => {
     block.style.display = 'block';
     expect(containerSupportsOrder(block)).toBe(false);
     expect(containerSupportsOrder(null)).toBe(false);
+  });
+});
+
+describe('planLayoutPreset (FR-24)', () => {
+  function directFixture(): void {
+    const main = document.createElement('main');
+    main.append(
+      element('div', { 'data-testid': 'song-header' }, 'Header'),
+      element('div', { 'data-lyrics-container': 'true' }, 'Lyrics'),
+      element('section', { class: 'SongCommentsWithAds__Container' }, 'Comments'),
+    );
+    document.body.replaceChildren(main);
+  }
+
+  it('leaves single column empty and never marks it applied', () => {
+    directFixture();
+    const detection = detectSections(genius, document);
+    expect(planLayoutPreset('single', detection)).toEqual({
+      applied: false,
+      placeable: [],
+      skipped: [],
+    });
+  });
+
+  it('places every visible direct child, honoring preferred order', () => {
+    directFixture();
+    const detection = detectSections(genius, document);
+    expect(planLayoutPreset('two', detection)).toEqual({
+      applied: true,
+      placeable: ['info', 'lyrics', 'comments'],
+      skipped: [],
+    });
+    expect(planLayoutPreset('focus', detection, [], ['comments', 'lyrics'])).toEqual({
+      applied: true,
+      placeable: ['comments', 'lyrics', 'info'],
+      skipped: [],
+    });
+  });
+
+  it('skips nested, repeated, hidden, and missing sections', () => {
+    const detection = detectSections(genius, fixture());
+    const plan = planLayoutPreset('two', detection);
+    expect(plan).toEqual({
+      applied: false,
+      placeable: [],
+      skipped: ['info', 'lyrics', 'related'],
+    });
+
+    directFixture();
+    const direct = detectSections(genius, document);
+    expect(planLayoutPreset('two', direct, ['comments'])).toEqual({
+      applied: true,
+      placeable: ['info', 'lyrics'],
+      skipped: [],
+    });
+  });
+
+  it('does not apply with fewer than two placeable sections, even after hiding', () => {
+    directFixture();
+    const detection = detectSections(genius, document);
+    expect(planLayoutPreset('two', detection, ['lyrics', 'comments'])).toEqual({
+      applied: false,
+      placeable: [],
+      skipped: ['info'],
+    });
+  });
+
+  it('reports an unavailable container as not applied', () => {
+    document.body.replaceChildren();
+    const detection = detectSections(genius, document);
+    expect(detection.container).toBeNull();
+    expect(planLayoutPreset('focus', detection)).toEqual({
+      applied: false,
+      placeable: [],
+      skipped: [],
+    });
   });
 });

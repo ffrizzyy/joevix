@@ -444,6 +444,8 @@ h3 {
   }
 
   .theme[aria-pressed='true'],
+  .segment[aria-pressed='true'],
+  .layout-option[aria-pressed='true'],
   .switch[aria-checked='true'],
   .tab[aria-selected='true'] {
     outline: 2px solid Highlight;

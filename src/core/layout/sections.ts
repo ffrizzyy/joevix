@@ -1,3 +1,5 @@
+import type { LayoutPreset } from '../model';
+
 const FORBIDDEN_SELECTOR_TOKENS = [
   ':has(',
   'attr(',
@@ -65,6 +67,10 @@ export type LayoutInput = {
   scope?: string;
   /** Per-site reading width (FR-25); ignored when the container is unsafe or absent. */
   contentWidthPx?: number;
+  /** FR-24 layout preset; single is the natural page layout. */
+  layout?: LayoutPreset;
+  /** Keys the preset can place: one direct child each, ordered with the primary first. */
+  placeable?: readonly string[];
 };
 
 const WIDTH_MIN = 480;
@@ -111,5 +117,43 @@ export function buildLayoutCss(input: LayoutInput): string {
     blocks.push(`${inside(selector)} { display: none !important; }`);
   }
 
-  return blocks.map((block) => `${scope}${block}`).join('\n');
+  // FR-24: presets only place declared direct-child sections in a grid. Any
+  // other child gets a full-span/middle track from the base rule and stays
+  // visible; nothing is ever hidden to make a preset fit. Narrow screens keep
+  // the natural single-column flow instead of squeezing two tracks.
+  const preset: string[] = [];
+  const placed = (input.placeable ?? []).filter((key) =>
+    isSafeSelector(input.selectors[key] ?? ''),
+  );
+  if ((input.layout === 'two' || input.layout === 'focus') && placed.length >= 2) {
+    if (input.layout === 'two') {
+      preset.push(
+        `${container} { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; }`,
+        `${container} > * { grid-column: 1 / -1 !important; }`,
+      );
+      for (const key of placed) {
+        preset.push(
+          `${container} > :is(${input.selectors[key]}) { grid-column: span 1 !important; }`,
+        );
+      }
+    } else {
+      preset.push(
+        `${container} { display: grid !important; grid-template-columns: repeat(12, minmax(0, 1fr)) !important; align-items: start !important; }`,
+        `${container} > * { grid-column: 2 / 12 !important; }`,
+      );
+      // The first placeable section is the widest; the rest sit in a narrower
+      // centered column. Both remain visible and readable.
+      for (const key of placed.slice(1)) {
+        preset.push(`${container} > :is(${input.selectors[key]}) { grid-column: 4 / 10 !important; }`);
+      }
+    }
+  }
+
+  const scoped = blocks.map((block) => `${scope}${block}`);
+  if (preset.length > 0) {
+    scoped.push(
+      `@media (min-width: 760px) {\n${preset.map((block) => `${scope}${block}`).join('\n')}\n}`,
+    );
+  }
+  return scoped.join('\n');
 }

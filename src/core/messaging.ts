@@ -1,11 +1,13 @@
 import { z } from './zod';
 import { AdapterSchema } from './layout/adapter';
 import {
+  LayoutPresetSchema,
   SettingsSchema,
   SiteConfigSchema,
   SiteIdSchema,
   ThemeIdSchema,
   ThemeSchema,
+  type LayoutPreset,
   type Settings,
   type SiteConfig,
   type Theme,
@@ -39,6 +41,14 @@ export const UiCommandSchema = z.discriminatedUnion('type', [
     enabled: z.boolean(),
     tabId: TabIdSchema,
   }),
+  z.object({
+    type: z.literal('set-layout'),
+    url: UrlSchema,
+    /** null restores the global default for this site. */
+    layout: LayoutPresetSchema.nullable(),
+    tabId: TabIdSchema,
+  }),
+  z.object({ type: z.literal('set-default-layout'), layout: LayoutPresetSchema }),
   z.object({ type: z.literal('reset-site'), url: UrlSchema, tabId: TabIdSchema }),
   z.object({ type: z.literal('start-edit'), url: UrlSchema, tabId: TabIdSchema }),
   z.object({ type: z.literal('set-enabled-everywhere'), enabled: z.boolean() }),
@@ -77,6 +87,8 @@ export const ApplyPayloadSchema = z.object({
   system: z.object({ light: ThemeSchema, dark: ThemeSchema }).nullable(),
   /** Bundled adapter for this URL, or null on a generic site (FR-34). */
   adapter: AdapterSchema.nullable().default(null),
+  /** Effective layout preset, already resolved from site override and global default. */
+  layout: LayoutPresetSchema.default('single'),
 });
 
 export type ApplyPayload = z.infer<typeof ApplyPayloadSchema>;
@@ -105,6 +117,10 @@ export type SectionSummary = {
   found: number;
   missing: number;
   reorderable: number;
+  /** True when the non-default layout preset produced placement rules. */
+  layoutApplied: boolean;
+  /** Number of present sections the preset could not place. */
+  layoutSkipped: number;
 };
 
 /** Detection runs in the page because only the page has a DOM. */
@@ -116,6 +132,10 @@ export const SectionReportSchema = z.object({
   reorderable: z.number().int().min(0).max(100),
   /** Adapter keys only, never page text. Powers FR-46 diagnostics. */
   missingKeys: z.array(z.string().min(1).max(64)).max(100).default([]),
+  /** Whether the selected layout preset could be placed (FR-24). */
+  layoutApplied: z.boolean().default(false),
+  /** Present sections the preset had to leave in their natural flow. */
+  layoutSkipped: z.number().int().min(0).max(100).default(0),
 });
 
 export type SectionReport = z.infer<typeof SectionReportSchema>;
@@ -167,6 +187,7 @@ export type Diagnostics = {
   siteId: string | null;
   adapterId: string | null;
   adapterVersion: number | null;
+  layout: LayoutPreset;
   hasReport: boolean;
   sectionsFound: number;
   sectionsMissing: string[];

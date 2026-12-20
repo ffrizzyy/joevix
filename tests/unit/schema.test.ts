@@ -8,6 +8,7 @@ import {
   createSiteConfig,
   defaultSettings,
   getSiteConfig,
+  resolveLayout,
   type SitesRecord,
 } from '../../src/core/model';
 
@@ -61,7 +62,7 @@ describe('SiteConfigSchema', () => {
     const config = SiteConfigSchema.parse({ siteId: 'example.com' });
     expect(config.enabled).toBe(true);
     expect(config.themeId).toBe('system');
-    expect(config.layout).toBe('single');
+    expect(config.layout).toBeNull();
     expect(config.contentWidthPx).toBe(720);
     expect(config.fontSizePx).toBeNull();
     expect(config.order).toEqual([]);
@@ -72,6 +73,15 @@ describe('SiteConfigSchema', () => {
     expect(SiteConfigSchema.safeParse({ siteId: 'not a host' }).success).toBe(false);
     const many = Array.from({ length: LIMITS.orderEntries + 1 }, (_, index) => `s${index}`);
     expect(SiteConfigSchema.safeParse({ siteId: 'example.com', order: many }).success).toBe(false);
+  });
+
+  it('accepts only the three layout presets', () => {
+    for (const layout of ['single', 'two', 'focus']) {
+      expect(SiteConfigSchema.safeParse({ siteId: 'example.com', layout }).success).toBe(true);
+    }
+    expect(SiteConfigSchema.safeParse({ siteId: 'example.com', layout: 'grid' }).success).toBe(
+      false,
+    );
   });
 
   it('creates a config with a timestamp', () => {
@@ -105,6 +115,15 @@ describe('SettingsSchema', () => {
     expect(settings.enabledEverywhere).toBe(true);
     expect(settings.onboarded).toBe(false);
     expect(settings.defaultThemeId).toBe('system');
+    expect(settings.defaultLayout).toBe('single');
+  });
+
+  it('resolves a site override over the global default', () => {
+    expect(resolveLayout(null, 'single')).toBe('single');
+    expect(resolveLayout('two', 'focus')).toBe('two');
+    expect(resolveLayout('focus', 'single')).toBe('focus');
+    expect(SettingsSchema.safeParse({ defaultLayout: 'two' }).success).toBe(true);
+    expect(SettingsSchema.safeParse({ defaultLayout: 'wide' }).success).toBe(false);
   });
 
   it('keeps an explicit default theme id', () => {
@@ -120,6 +139,34 @@ describe('edit-mode messages', () => {
         .success,
     ).toBe(true);
     expect(ContentCommandSchema.safeParse({ type: 'edit-start' }).success).toBe(true);
+  });
+
+  it('parses layout commands for a site and the global default', () => {
+    expect(
+      UiCommandSchema.safeParse({
+        type: 'set-layout',
+        url: 'https://example.com/',
+        layout: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      UiCommandSchema.safeParse({
+        type: 'set-layout',
+        url: 'https://example.com/',
+        layout: 'two',
+        tabId: 2,
+      }).success,
+    ).toBe(true);
+    expect(
+      UiCommandSchema.safeParse({ type: 'set-layout', url: 'https://example.com/', layout: 'wide' })
+        .success,
+    ).toBe(false);
+    expect(
+      UiCommandSchema.safeParse({ type: 'set-default-layout', layout: 'focus' }).success,
+    ).toBe(true);
+    expect(
+      UiCommandSchema.safeParse({ type: 'set-default-layout', layout: 'wide' }).success,
+    ).toBe(false);
   });
 
   it('bounds the layout-save payload', () => {

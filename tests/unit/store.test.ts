@@ -67,6 +67,7 @@ describe('updateStore', () => {
           enabledEverywhere: false,
           onboarded: true,
           defaultThemeId: 'system',
+          defaultLayout: 'single',
         },
       },
     }));
