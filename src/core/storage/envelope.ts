@@ -1,5 +1,5 @@
 import { z } from '../zod';
-import { t } from '../i18n';
+import { t } from '../i18n-bg';
 import { LIMITS } from '../limits';
 import {
   SCHEMA_VERSION,
