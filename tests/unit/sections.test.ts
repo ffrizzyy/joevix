@@ -159,3 +159,86 @@ describe('buildLayoutCss', () => {
     expect(css).toBe('');
   });
 });
+
+describe('layout presets (FR-24)', () => {
+  const scoped = 'html[data-joevix="on"] ';
+  const base = {
+    order: [],
+    hidden: [],
+    selectors: { info: '.info', lyrics: '.lyrics', related: '.related' },
+    containerSupportsOrder: false,
+    containerSelector: 'main',
+    scope: 'html[data-joevix="on"]',
+  };
+
+  it('leaves the single-column layout natural', () => {
+    const css = buildLayoutCss({ ...base, layout: 'single', placeable: ['lyrics', 'related'] });
+    expect(css).toBe('');
+  });
+
+  it('places direct children in two columns only on wide screens', () => {
+    const css = buildLayoutCss({ ...base, layout: 'two', placeable: ['lyrics', 'related'] });
+    expect(css.startsWith('@media (min-width: 760px) {\n')).toBe(true);
+    expect(css.endsWith('\n}')).toBe(true);
+    expect(css).toContain(
+      `${scoped}main { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; }`,
+    );
+    expect(css).toContain(`${scoped}main > * { grid-column: 1 / -1 !important; }`);
+    expect(css).toContain(`${scoped}main > :is(.lyrics) { grid-column: span 1 !important; }`);
+    expect(css).toContain(`${scoped}main > :is(.related) { grid-column: span 1 !important; }`);
+    expect(css).not.toContain('display: none');
+  });
+
+  it('keeps the primary section wide in focus and narrows the rest', () => {
+    const css = buildLayoutCss({
+      ...base,
+      layout: 'focus',
+      placeable: ['lyrics', 'related', 'info'],
+    });
+    expect(css).toContain(
+      'grid-template-columns: repeat(12, minmax(0, 1fr)) !important',
+    );
+    expect(css).toContain(`${scoped}main > * { grid-column: 2 / 12 !important; }`);
+    expect(css).not.toContain(':is(.lyrics)');
+    expect(css).toContain(`${scoped}main > :is(.related) { grid-column: 4 / 10 !important; }`);
+    expect(css).toContain(`${scoped}main > :is(.info) { grid-column: 4 / 10 !important; }`);
+    expect(css).not.toContain('display: none');
+  });
+
+  it('never builds a preset with fewer than two safe placeable selectors', () => {
+    const one = buildLayoutCss({ ...base, layout: 'two', placeable: ['lyrics'] });
+    expect(one).toBe('');
+    const unsafe = buildLayoutCss({
+      ...base,
+      layout: 'focus',
+      selectors: { lyrics: '.lyrics', bad: 'div { color: red }' },
+      placeable: ['lyrics', 'bad'],
+    });
+    expect(unsafe).toBe('');
+  });
+
+  it('keeps hidden-section rules separate from preset placement', () => {
+    const css = buildLayoutCss({
+      ...base,
+      hidden: ['info'],
+      layout: 'two',
+      placeable: ['lyrics', 'related'],
+    });
+    expect(css).toContain(`${scoped}:is(main) .info { display: none !important; }`);
+    expect(css).toContain('display: grid !important');
+    // Hiding is unconditional; placement is wide-screen only.
+    expect(css.indexOf('display: none')).toBeLessThan(css.indexOf('@media'));
+    expect(css).not.toContain(':is(main) > :is(.info)');
+  });
+
+  it('applies reading width separately from a preset', () => {
+    const css = buildLayoutCss({
+      ...base,
+      layout: 'two',
+      placeable: ['lyrics', 'related'],
+      contentWidthPx: 600,
+    });
+    expect(css).toContain(`${scoped}main { max-width: 600px !important;`);
+    expect(css).toContain(`${scoped}main { display: grid !important;`);
+  });
+});

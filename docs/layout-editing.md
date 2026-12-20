@@ -52,31 +52,54 @@ a block container and nested lyric blocks, so they support hide/show and width b
 The UI states this rather than silently doing nothing or forcing a layout change that could
 break the page.
 
+## Layout presets (FR-24)
+
+Each site has an optional layout preset. **Single column** is the natural page flow (the default).
+**Two columns** and **Focus** place visible adapter sections with CSS grid only; no node is moved,
+copied, or removed, and no section is hidden to make a preset fit.
+
+- The popup's **Layout** control sets a per-site choice: **Default** (follow the global default),
+  **Single column**, **Two columns**, or **Focus**.
+- **Options → Sites → Default layout** sets the global default for sites that chose **Default**.
+  A per-site override always wins and does not change when the global default changes.
+- A preset only places sections that resolve to exactly one element which is a direct child of
+  the adapter container. Repeated, nested, or missing sections are skipped and stay in their
+  natural flow.
+- At least two visible placeable sections are required; otherwise the preset is not applied and
+  the popup says the page does not have enough movable sections. When some sections are skipped,
+  the popup says so while the rest are placed.
+- Placement rules live inside `@media (min-width: 760px)` so narrow screens keep a readable
+  single-column flow. Reading width and spacing stay separate controls.
+- Section reports include `layoutApplied` and `layoutSkipped`, so the popup can show those
+  notices without storing any page content.
+
 ## Code map
 
-| File                            | Role                                               |
-| ------------------------------- | -------------------------------------------------- |
-| `src/core/layout/editor.ts`     | Pure draft, history, move, hide, width transitions |
-| `src/core/layout/edit-ui.ts`    | Shadow-root bar, section list, drag, width slider  |
-| `src/core/layout/sections.ts`   | `buildLayoutCss()` and selector safety             |
-| `src/entrypoints/inject.ts`     | Session lifecycle, section marking, save message   |
-| `src/entrypoints/background.ts` | `start-edit` and sanitized `layout-save`           |
+| File                            | Role                                                       |
+| ------------------------------- | ---------------------------------------------------------- |
+| `src/core/layout/editor.ts`     | Pure draft, history, move, hide, width transitions         |
+| `src/core/layout/edit-ui.ts`    | Shadow-root bar, section list, drag, width slider          |
+| `src/core/layout/detect.ts`     | Section detection and `planLayoutPreset()`                 |
+| `src/core/layout/sections.ts`   | `buildLayoutCss()`, presets, and selector safety           |
+| `src/entrypoints/inject.ts`     | Session lifecycle, section marking, apply/report           |
+| `src/entrypoints/background.ts` | `set-layout`, `set-default-layout`, sanitized `layout-save`|
+| `src/entrypoints/popup/app.tsx` | Per-site layout control and preset notices                 |
+| `src/entrypoints/options/app.tsx` | Global default layout control                            |
 
-Unit tests cover the transitions, history cap, CSS scoping, width bounds, and the DOM
-interactions (`tests/unit/editor.test.ts`, `edit-ui.test.ts`, `sections.test.ts`). The Playwright
-suite drives a synthetic Genius lyric fixture through reorder, hide, width, Done, Escape, and
-reload (`tests/e2e/edit.spec.ts`); see [`testing.md`](./testing.md).
+Unit tests cover the transitions, history cap, CSS scoping, width bounds, preset placement and
+the DOM interactions (`tests/unit/editor.test.ts`, `edit-ui.test.ts`, `sections.test.ts`,
+`detect.test.ts`). The Playwright suite drives a synthetic Genius lyric fixture through reorder,
+hide, width, Done, Escape, and reload (`tests/e2e/edit.spec.ts`), and presets, override precedence,
+notices, and persistence (`tests/e2e/layout.spec.ts`); see [`testing.md`](./testing.md).
 
 ## Diagnostics
 
 If edit mode is unavailable, open the popup and use **Copy diagnostics**. It reports the adapter
-id and version, how many sections were found, and the adapter labels that did not match, without
-including page text. `get-diagnostics` reads the last in-memory section report for the tab; the
-report is rebuilt on every page load.
+id and version, the effective layout preset, how many sections were found, and the adapter labels
+that did not match, without including page text. `get-diagnostics` reads the last in-memory section
+report for the tab; the report is rebuilt on every page load.
 
 ## Deferred
 
-Layout presets (spec FR-24: single / two column / focus) and the spacing half of FR-25 are
-not part of this milestone. A preset needs a cross-site definition that does not guess which
-sections are "secondary"; hiding arbitrary content would break the no-surprises rule
-(NFR-03). The reading width ships on its own.
+The spacing half of FR-25 (density and spacing controls) is not part of this change. Reading width
+already ships on its own.

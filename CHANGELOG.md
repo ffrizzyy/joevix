@@ -3,6 +3,15 @@
 All notable changes to Joevix are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- **Layout presets (FR-24):** Single column, Two columns, and Focus, selectable per site in the
+  popup or as a global default under Options → Sites. Presets use CSS grid only, never hide or
+  move page content, skip unsupported sections with a popup notice, and apply only on screens
+  760 px and wider.
+
 ## [1.0.6] - 2026-12-20
 
 ### Security

@@ -16,6 +16,19 @@ export const id: Record<MessageKey, string> = {
   decreaseText: 'Kurangi ukuran teks',
   increaseText: 'Perbesar ukuran teks',
   editLayout: 'Edit tata letak',
+  layoutTitle: 'Tata letak',
+  layoutDefault: 'Bawaan',
+  layoutSingle: 'Satu kolom',
+  layoutTwo: 'Dua kolom',
+  layoutFocus: 'Fokus',
+  defaultLayoutTitle: 'Tata letak bawaan',
+  layoutDefaultHint:
+    'Situs yang memakai bawaan mengikuti pilihan ini. Ubah untuk situs di popup.',
+  layoutSkipped:
+    'Beberapa bagian di halaman ini tidak mendukung tata letak ini dan tetap di posisi normalnya.',
+  layoutNotEnough:
+    'Halaman ini tidak memiliki cukup bagian yang dapat dipindahkan untuk tata letak ini. Tata letak normal digunakan.',
+  diagLayout: 'Tata letak',
   resetSite: 'Atur ulang situs ini',
   settings: 'Pengaturan',
   privacy: 'Privasi',

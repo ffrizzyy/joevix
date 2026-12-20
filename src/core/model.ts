@@ -47,6 +47,8 @@ export const HexColorSchema = z
 
 export const FontFamilySchema = z.enum(['system', 'serif', 'mono']);
 export const TextAlignSchema = z.enum(['start', 'center']);
+export const LayoutPresetSchema = z.enum(['single', 'two', 'focus']);
+export type LayoutPreset = z.infer<typeof LayoutPresetSchema>;
 
 export const ThemeIdSchema = z
   .string()
@@ -102,7 +104,8 @@ export const SiteConfigSchema = z.object({
   themeId: z.union([z.literal('system'), ThemeIdSchema]).default('system'),
   order: z.array(z.string().min(1).max(64)).max(LIMITS.orderEntries).default([]),
   hidden: z.array(z.string().min(1).max(64)).max(LIMITS.orderEntries).default([]),
-  layout: z.enum(['single', 'two', 'focus']).default('single'),
+  /** Per-site layout preset override; null follows the global default (FR-24). */
+  layout: LayoutPresetSchema.nullable().default(null),
   contentWidthPx: z.number().int().min(480).max(1200).default(720),
   /** Per-site size override; null means "use the theme's size" (FR-07). */
   fontSizePx: z.number().int().min(12).max(40).nullable().default(null),
@@ -118,6 +121,8 @@ export const SettingsSchema = z.object({
   enabledEverywhere: z.boolean().default(true),
   onboarded: z.boolean().default(false),
   defaultThemeId: z.union([z.literal('system'), ThemeIdSchema]).default('system'),
+  /** Layout preset for sites that have no per-site override (FR-24). */
+  defaultLayout: LayoutPresetSchema.default('single'),
 });
 
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -144,6 +149,14 @@ export type Store = {
   themes: Theme[];
   sites: SitesRecord;
 };
+
+/** A site override wins over the global default; both are validated presets. */
+export function resolveLayout(
+  override: LayoutPreset | null | undefined,
+  defaultLayout: LayoutPreset,
+): LayoutPreset {
+  return override ?? defaultLayout;
+}
 
 export function defaultSettings(): Settings {
   return SettingsSchema.parse({});

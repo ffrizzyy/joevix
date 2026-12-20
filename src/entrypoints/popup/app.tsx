@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { t } from '../../core/i18n';
 import type { Diagnostics, SiteState } from '../../core/messaging';
+import type { LayoutPreset, SiteConfig } from '../../core/model';
 import { activeTab, copyText, openOptions, send } from '../../ui/api';
 import {
   IconAlert,
@@ -31,6 +32,14 @@ const MAX_SIZE = 40;
 function clampSize(value: number): number {
   return Math.min(MAX_SIZE, Math.max(MIN_SIZE, value));
 }
+
+function layoutLabel(layout: LayoutPreset): string {
+  if (layout === 'two') return t('layoutTwo');
+  if (layout === 'focus') return t('layoutFocus');
+  return t('layoutSingle');
+}
+
+const LAYOUT_CHOICES: ReadonlyArray<LayoutPreset | null> = [null, 'single', 'two', 'focus'];
 
 export function App() {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -137,6 +146,20 @@ export function App() {
     }
   }
 
+  async function chooseLayout(layout: LayoutPreset | null): Promise<void> {
+    if (!state || !url || state.config.layout === layout) return;
+    setBusy(true);
+    const response = await send<SiteConfig>({ type: 'set-layout', url, layout, tabId });
+    setBusy(false);
+    if (!response.ok) {
+      setNotice({ kind: 'error', text: response.error });
+      return;
+    }
+    setState({ ...state, config: response.data });
+    setNotice(null);
+    await load();
+  }
+
   async function resetSite(): Promise<void> {
     if (!url) return;
     setBusy(true);
@@ -189,6 +212,7 @@ export function App() {
       `Joevix ${data.version}`,
       `${t('diagSite')}: ${data.siteId ?? t('diagNone')}`,
       `${t('diagAdapter')}: ${adapter}`,
+      `${t('diagLayout')}: ${layoutLabel(data.layout)}`,
       `${t('diagSections')}: ${data.sectionsFound}`,
       data.sectionsMissing.length > 0
         ? `${t('diagMissing')}: ${data.sectionsMissing.join(', ')}`
@@ -207,6 +231,17 @@ export function App() {
   const onboarding = phase === 'ready' && state !== null && !state.settings.onboarded;
   const welcomeThemes = state ? state.themes.filter((theme) => theme.builtin).slice(0, 3) : [];
   const totalSections = state?.sections ? state.sections.found + state.sections.missing : 0;
+  const effectiveLayout = state ? (state.config.layout ?? state.settings.defaultLayout) : 'single';
+  const layoutNotice =
+    state && effectiveLayout !== 'single' && state.adapterAvailable && state.sections
+      ? !state.sections.layoutApplied
+        ? t('layoutNotEnough')
+        : state.sections.layoutSkipped > 0
+          ? t('layoutSkipped')
+          : null
+      : null;
+  const banner: Notice | null =
+    notice ?? (layoutNotice ? { kind: 'warning', text: layoutNotice } : null);
 
   return (
     <main class="app">
@@ -249,10 +284,10 @@ export function App() {
 
       {phase === 'ready' && state ? (
         <>
-          {notice ? (
-            <p class={`notice notice-${notice.kind} banner`} role="status">
-              {notice.kind === 'info' ? <IconInfo size={14} /> : <IconAlert size={14} />}
-              <span>{notice.text}</span>
+          {banner ? (
+            <p class={`notice notice-${banner.kind} banner`} role="status">
+              {banner.kind === 'info' ? <IconInfo size={14} /> : <IconAlert size={14} />}
+              <span>{banner.text}</span>
             </p>
           ) : null}
 
@@ -382,6 +417,33 @@ export function App() {
               >
                 <IconPlus size={15} />
               </button>
+            </div>
+          </section>
+
+          <section class="section" aria-labelledby="layout-label">
+            <div class="section-head">
+              <h2 id="layout-label" class="label">
+                {t('layoutTitle')}
+              </h2>
+            </div>
+            <div class="layout-options" role="group" aria-labelledby="layout-label">
+              {LAYOUT_CHOICES.map((value) => (
+                <button
+                  key={value ?? 'default'}
+                  type="button"
+                  class="layout-option"
+                  aria-pressed={state.config.layout === value}
+                  disabled={busy || !state.config.enabled}
+                  title={
+                    value === null
+                      ? `${t('layoutDefault')} (${layoutLabel(state.settings.defaultLayout)})`
+                      : layoutLabel(value)
+                  }
+                  onClick={() => void chooseLayout(value)}
+                >
+                  {value === null ? t('layoutDefault') : layoutLabel(value)}
+                </button>
+              ))}
             </div>
           </section>
 

@@ -5,6 +5,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const MODES = ['light', 'dark', 'sepia', 'contrast', 'custom'];
 const FAMILIES = ['system', 'serif', 'mono'];
 const ALIGNS = ['start', 'center'];
+const LAYOUTS = ['single', 'two', 'focus'];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -48,6 +49,7 @@ function isConfig(value: unknown): boolean {
     Array.isArray(value.hidden) &&
     value.hidden.length <= 100 &&
     value.hidden.every((key) => typeof key === 'string') &&
+    (value.layout === undefined || value.layout === null || oneOf(value.layout, LAYOUTS)) &&
     numberIn(value.contentWidthPx, 0, 10000)
   );
 }
@@ -81,7 +83,13 @@ export function isApplyPayload(value: unknown): value is ApplyPayload {
   const systemOk =
     system === null || (isRecord(system) && isTheme(system.light) && isTheme(system.dark));
   const adapterOk = adapter === null || adapter === undefined || isAdapter(adapter);
+  const layoutOk = oneOf(value.layout, LAYOUTS);
   return (
-    isConfig(config) && themeOk && systemOk && adapterOk && (theme !== null || system !== null)
+    isConfig(config) &&
+    themeOk &&
+    systemOk &&
+    adapterOk &&
+    layoutOk &&
+    (theme !== null || system !== null)
   );
 }

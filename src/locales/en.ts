@@ -14,6 +14,18 @@ export const en = {
   decreaseText: 'Decrease text size',
   increaseText: 'Increase text size',
   editLayout: 'Edit layout',
+  layoutTitle: 'Layout',
+  layoutDefault: 'Default',
+  layoutSingle: 'Single column',
+  layoutTwo: 'Two columns',
+  layoutFocus: 'Focus',
+  defaultLayoutTitle: 'Default layout',
+  layoutDefaultHint:
+    'Sites using the default follow this layout. Override it for a site in the popup.',
+  layoutSkipped: 'Some sections on this page cannot use this layout and stay in their normal position.',
+  layoutNotEnough:
+    'This page does not have enough movable sections for this layout. The normal layout is used.',
+  diagLayout: 'Layout',
   resetSite: 'Reset this site',
   settings: 'Settings',
   privacy: 'Privacy',

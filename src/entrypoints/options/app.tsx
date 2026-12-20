@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType, JSX } from 'preact';
 import { browser } from 'wxt/browser';
 import { t } from '../../core/i18n';
-import type { Settings, SiteConfig, Theme } from '../../core/model';
+import type { LayoutPreset, Settings, SiteConfig, Theme } from '../../core/model';
 import { downloadJson, send } from '../../ui/api';
 import {
   IconAlert,
@@ -21,6 +21,14 @@ import {
 } from '../../ui/icons';
 import { themeLabel } from '../../ui/theme-name';
 import { ThemeEditor, draftFromTheme, draftToTheme, type Draft } from './theme-editor';
+
+const LAYOUT_PRESETS: readonly LayoutPreset[] = ['single', 'two', 'focus'];
+
+function layoutLabel(layout: LayoutPreset): string {
+  if (layout === 'two') return t('layoutTwo');
+  if (layout === 'focus') return t('layoutFocus');
+  return t('layoutSingle');
+}
 
 type TabKey = 'themes' | 'sites' | 'data' | 'about';
 type Notice = { kind: 'info' | 'success' | 'error'; text: string };
@@ -186,6 +194,21 @@ export function App() {
       return;
     }
     setSettings({ ...settings, enabledEverywhere: !settings.enabledEverywhere });
+  }
+
+  async function changeDefaultLayout(layout: LayoutPreset): Promise<void> {
+    if (!settings || settings.defaultLayout === layout) return;
+    setBusy(true);
+    const response = await send<{ defaultLayout: LayoutPreset }>({
+      type: 'set-default-layout',
+      layout,
+    });
+    setBusy(false);
+    if (!response.ok) {
+      setNotice({ kind: 'error', text: response.error });
+      return;
+    }
+    setSettings({ ...settings, defaultLayout: layout });
   }
 
   async function deleteSite(siteId: string): Promise<void> {
@@ -459,6 +482,29 @@ export function App() {
                 <span class="switch-knob" />
               </span>
             </button>
+          </div>
+
+          <div class="card row-card">
+            <div>
+              <h2 id="default-layout-title" class="card-title">
+                {t('defaultLayoutTitle')}
+              </h2>
+              <p class="meta">{t('layoutDefaultHint')}</p>
+            </div>
+            <div class="segmented" role="group" aria-labelledby="default-layout-title">
+              {LAYOUT_PRESETS.map((layout) => (
+                <button
+                  key={layout}
+                  type="button"
+                  class="segment"
+                  aria-pressed={(settings?.defaultLayout ?? 'single') === layout}
+                  disabled={busy || !settings}
+                  onClick={() => void changeDefaultLayout(layout)}
+                >
+                  {layoutLabel(layout)}
+                </button>
+              ))}
+            </div>
           </div>
 
           <h2 class="section-title">{t('sitesTitle')}</h2>
