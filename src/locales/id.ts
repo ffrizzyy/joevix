@@ -106,8 +106,12 @@ export const id: Record<MessageKey, string> = {
   importFailed: 'Berkas ini bukan cadangan Joevix yang valid. Tidak ada yang diubah.',
   privacyTitle: 'Apa yang disimpan Joevix',
   privacyBody:
-    'Joevix menyimpan tema, pengaturan per situs, dan dua penanda preferensi hanya di browser ini. Joevix tidak menyimpan teks halaman, riwayat penjelajahan, atau pengenal. Joevix tidak membuat permintaan jaringan dan tidak memiliki analitik atau akun.',
-  privacyKeys: 'Kunci penyimpanan: joevix:meta, joevix:settings, joevix:themes, joevix:sites.',
+    'Joevix menyimpan tema, pengaturan situs, dan preferensi di sini. Jika sinkronisasi tema aktif, hanya tema kustom yang masuk ke sinkronisasi browser. Tanpa teks halaman, riwayat, pengenal, atau permintaan jaringan.',
+  privacyKeys:
+    'Kunci: joevix:meta, joevix:settings, joevix:themes, joevix:sites, joevix:sync. Kunci sinkronisasi opsional: joevix:themes.',
+  syncThemesTitle: 'Sinkronkan tema',
+  syncThemesHint: 'Opsional. Menyalin tema kustom saja; situs dan pengaturan tetap di sini.',
+  syncError: 'Sinkronisasi tema gagal. Tema tetap di perangkat ini.',
   aboutBody:
     'Joevix mengubah tampilan halaman di layar Anda. Joevix tidak pernah menyalin konten halaman dan tidak pernah mengirim apa pun ke mana pun.',
   version: 'Versi',

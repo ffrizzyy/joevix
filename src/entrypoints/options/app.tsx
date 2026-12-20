@@ -3,6 +3,7 @@ import type { ComponentType, JSX } from 'preact';
 import { browser } from 'wxt/browser';
 import { t } from '../../core/i18n';
 import type { LayoutPreset, Settings, SiteConfig, Theme } from '../../core/model';
+import type { SyncStatus } from '../../core/storage/sync';
 import { downloadJson, send } from '../../ui/api';
 import {
   IconAlert,
@@ -53,6 +54,7 @@ export function App() {
   const [themes, setThemes] = useState<Theme[]>([]);
   const [sites, setSites] = useState<SiteConfig[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -63,16 +65,39 @@ export function App() {
 
   const builtins = themes.filter((theme) => theme.builtin);
   const custom = themes.filter((theme) => !theme.builtin);
+  const syncNote =
+    syncStatus && (syncStatus.error || !syncStatus.available) ? t('syncError') : null;
 
   async function load(): Promise<void> {
-    const [themesResponse, sitesResponse, settingsResponse] = await Promise.all([
+    const [themesResponse, sitesResponse, settingsResponse, syncResponse] = await Promise.all([
       send<{ themes: Theme[] }>({ type: 'get-themes' }),
       send<{ sites: SiteConfig[] }>({ type: 'get-sites' }),
       send<{ settings: Settings }>({ type: 'get-settings' }),
+      send<SyncStatus>({ type: 'get-sync-status' }),
     ]);
     if (themesResponse.ok) setThemes(themesResponse.data.themes);
     if (sitesResponse.ok) setSites(sitesResponse.data.sites);
     if (settingsResponse.ok) setSettings(settingsResponse.data.settings);
+    if (syncResponse.ok) setSyncStatus(syncResponse.data);
+  }
+
+  async function toggleThemeSync(): Promise<void> {
+    if (!syncStatus || busy) return;
+    setBusy(true);
+    const response = await send<SyncStatus>({
+      type: 'set-sync-themes',
+      enabled: !syncStatus.enabled,
+    });
+    setBusy(false);
+    if (!response.ok) {
+      setNotice({ kind: 'error', text: response.error });
+      return;
+    }
+    setSyncStatus(response.data);
+    setNotice(
+      response.data.error ? { kind: 'error', text: t('syncError') } : null,
+    );
+    await load();
   }
 
   useEffect(() => {
@@ -547,6 +572,33 @@ export function App() {
             </div>
             <p>{t('privacyBody')}</p>
             <p class="mono muted">{t('privacyKeys')}</p>
+          </div>
+
+          <div class="card row-card">
+            <div>
+              <h2 class="card-title">{t('syncThemesTitle')}</h2>
+              <p class="meta">{t('syncThemesHint')}</p>
+              {syncNote ? (
+                <p class="meta sync-warning" role="status">
+                  {syncNote}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              role="switch"
+              class="switch"
+              aria-checked={syncStatus?.enabled ?? false}
+              aria-label={t('syncThemesTitle')}
+              disabled={
+                busy || !syncStatus || (!syncStatus.enabled && !syncStatus.available)
+              }
+              onClick={() => void toggleThemeSync()}
+            >
+              <span class="switch-track" aria-hidden="true">
+                <span class="switch-knob" />
+              </span>
+            </button>
           </div>
 
           <div class="actions">

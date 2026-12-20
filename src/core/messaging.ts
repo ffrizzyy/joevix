@@ -59,6 +59,8 @@ export const UiCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reset-site'), url: UrlSchema, tabId: TabIdSchema }),
   z.object({ type: z.literal('start-edit'), url: UrlSchema, tabId: TabIdSchema }),
   z.object({ type: z.literal('set-enabled-everywhere'), enabled: z.boolean() }),
+  z.object({ type: z.literal('get-sync-status') }),
+  z.object({ type: z.literal('set-sync-themes'), enabled: z.boolean() }),
   z.object({ type: z.literal('get-themes') }),
   z.object({ type: z.literal('get-sites') }),
   z.object({ type: z.literal('get-settings') }),

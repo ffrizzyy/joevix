@@ -30,11 +30,17 @@ The full specification is in [`joevix-extension-spec.md`](./joevix-extension-spe
 
 Known gaps in this build:
 
-- Theme sync (FR-42) and the persistent A09 diagnostic ring buffer are deferred; **Copy
-  diagnostics** is the on-demand troubleshooting path.
+- The persistent A09 diagnostic ring buffer is deferred; **Copy diagnostics** is the on-demand
+  troubleshooting path.
 - The automated accessibility suite passes, but human usability sessions and a manual
   screen-reader pass are still release-checklist items (see `docs/testing.md` and
   `docs/release-1.0.md`).
+
+### Post-1.0 additions
+
+- **Layout presets (FR-24)** and **spacing density (FR-25)** in the popup and Options → Sites.
+- **Optional theme sync (FR-42)** in Options → Data and privacy: off by default, custom themes
+  only via the browser's sync storage, with local fallback and notice when sync is unavailable.
 
 M8 shipped the 1.0.0 release: Trusted Types on extension pages, manifest policy checks, CodeQL
 and Dependabot, a release packaging script with SHA-256 checksums, a security E2E suite, and the
