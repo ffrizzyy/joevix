@@ -3,7 +3,16 @@
 All notable changes to Joevix are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use semantic versioning.
 
-## [1.0.5] — 2026-12-11
+## [1.0.6] - 2026-12-20
+
+### Security
+
+- Bumped Vite to 7.3.8 to fix the critical dev-server remote code execution advisory
+  (GHSA-p4f5-76q4-ffq7).
+- Overrode vulnerable transitive `css-what`, `semver`, and `minimatch` versions to clear the
+  remaining moderate and low advisories; `pnpm audit` now reports no known vulnerabilities.
+
+## [1.0.5] - 2026-12-11
 
 ### Changed
 
