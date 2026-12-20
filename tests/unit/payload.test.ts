@@ -29,6 +29,10 @@ describe('isApplyPayload', () => {
     );
     expect(isApplyPayload(payload({ layout: 'two' }))).toBe(true);
     expect(isApplyPayload(payload({ layout: 'focus' }))).toBe(true);
+    for (const density of ['compact', 'cozy', 'roomy']) {
+      expect(isApplyPayload(payload({ config: { ...config, density } }))).toBe(true);
+    }
+    expect(isApplyPayload(payload({ config: { ...config, density: 'tight' } }))).toBe(false);
   });
 
   it('requires a known layout preset', () => {

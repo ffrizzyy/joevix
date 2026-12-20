@@ -154,6 +154,7 @@ function applyLayout(draft: LayoutDraft, withOrder: boolean): void {
     contentWidthPx: draft.widthPx === WIDTH_DEFAULT ? undefined : draft.widthPx,
     layout: payload?.layout ?? 'single',
     placeable: plan.applied ? plan.placeable : [],
+    density: payload?.config.density,
   });
 
   if (css) attach('layout', css);

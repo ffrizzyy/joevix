@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { t } from '../../core/i18n';
 import type { Diagnostics, SiteState } from '../../core/messaging';
-import type { LayoutPreset, SiteConfig } from '../../core/model';
+import type { Density, LayoutPreset, SiteConfig } from '../../core/model';
 import { activeTab, copyText, openOptions, send } from '../../ui/api';
 import {
   IconAlert,
@@ -40,6 +40,14 @@ function layoutLabel(layout: LayoutPreset): string {
 }
 
 const LAYOUT_CHOICES: ReadonlyArray<LayoutPreset | null> = [null, 'single', 'two', 'focus'];
+
+function densityLabel(density: Density): string {
+  if (density === 'compact') return t('densityCompact');
+  if (density === 'roomy') return t('densityRoomy');
+  return t('densityCozy');
+}
+
+const DENSITY_CHOICES: readonly Density[] = ['compact', 'cozy', 'roomy'];
 
 export function App() {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -158,6 +166,19 @@ export function App() {
     setState({ ...state, config: response.data });
     setNotice(null);
     await load();
+  }
+
+  async function chooseDensity(density: Density): Promise<void> {
+    if (!state || !url || state.config.density === density) return;
+    setBusy(true);
+    const response = await send<SiteConfig>({ type: 'set-density', url, density, tabId });
+    setBusy(false);
+    if (!response.ok) {
+      setNotice({ kind: 'error', text: response.error });
+      return;
+    }
+    setState({ ...state, config: response.data });
+    setNotice(null);
   }
 
   async function resetSite(): Promise<void> {
@@ -442,6 +463,33 @@ export function App() {
                   onClick={() => void chooseLayout(value)}
                 >
                   {value === null ? t('layoutDefault') : layoutLabel(value)}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section class="section" aria-labelledby="density-label">
+            <div class="section-head">
+              <h2 id="density-label" class="label">
+                {t('densityTitle')}
+              </h2>
+            </div>
+            <div
+              class="layout-options density-options"
+              role="group"
+              aria-labelledby="density-label"
+            >
+              {DENSITY_CHOICES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  class="layout-option"
+                  aria-pressed={state.config.density === value}
+                  disabled={busy || !state.config.enabled}
+                  title={densityLabel(value)}
+                  onClick={() => void chooseDensity(value)}
+                >
+                  {densityLabel(value)}
                 </button>
               ))}
             </div>

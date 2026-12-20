@@ -242,3 +242,46 @@ describe('layout presets (FR-24)', () => {
     expect(css).toContain(`${scoped}main { display: grid !important;`);
   });
 });
+
+describe('spacing density (FR-25)', () => {
+  const scoped = 'html[data-joevix="on"] ';
+  const base = {
+    order: [],
+    hidden: [],
+    selectors: { lyrics: '.lyrics', related: '.related' },
+    containerSupportsOrder: false,
+    containerSelector: 'main',
+    scope: 'html[data-joevix="on"]',
+  };
+
+  it('leaves cozy and unset density to the page', () => {
+    expect(buildLayoutCss({ ...base, density: 'cozy' })).toBe('');
+    expect(buildLayoutCss(base)).toBe('');
+  });
+
+  it('tightens row gap and vertical padding for compact', () => {
+    const css = buildLayoutCss({ ...base, density: 'compact' });
+    expect(css).toContain(`${scoped}main { row-gap: 4px !important; }`);
+    expect(css).toContain(`${scoped}main > * { padding-block: 4px !important; }`);
+    expect(css).not.toContain('display: none');
+  });
+
+  it('opens row gap and vertical padding for roomy', () => {
+    const css = buildLayoutCss({ ...base, density: 'roomy' });
+    expect(css).toContain(`${scoped}main { row-gap: 16px !important; }`);
+    expect(css).toContain(`${scoped}main > * { padding-block: 12px !important; }`);
+  });
+
+  it('stays separate from width, order, and presets', () => {
+    const css = buildLayoutCss({
+      ...base,
+      density: 'compact',
+      layout: 'two',
+      placeable: ['lyrics', 'related'],
+      contentWidthPx: 600,
+    });
+    expect(css).toContain(`${scoped}main { max-width: 600px !important;`);
+    expect(css).toContain(`${scoped}main { row-gap: 4px !important; }`);
+    expect(css).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+  });
+});

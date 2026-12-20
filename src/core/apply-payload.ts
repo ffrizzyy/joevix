@@ -6,6 +6,7 @@ const MODES = ['light', 'dark', 'sepia', 'contrast', 'custom'];
 const FAMILIES = ['system', 'serif', 'mono'];
 const ALIGNS = ['start', 'center'];
 const LAYOUTS = ['single', 'two', 'focus'];
+const DENSITIES = ['compact', 'cozy', 'roomy'];
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -50,6 +51,7 @@ function isConfig(value: unknown): boolean {
     value.hidden.length <= 100 &&
     value.hidden.every((key) => typeof key === 'string') &&
     (value.layout === undefined || value.layout === null || oneOf(value.layout, LAYOUTS)) &&
+    oneOf(value.density, DENSITIES) &&
     numberIn(value.contentWidthPx, 0, 10000)
   );
 }

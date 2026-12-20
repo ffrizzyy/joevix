@@ -761,8 +761,10 @@ Deferred ideas (not committed): schedules (FR-11), element picker for adapters (
 per-site reading width. FR-24 layout presets were added after 1.0: Single column, Two columns,
 and Focus place only visible direct-child sections with CSS grid, never hide content, skip
 unsupported sections with a popup notice, and apply on screens 760 px and wider. A per-site
-override sits on top of an Options → Sites global default. The spacing half of FR-25 remains
-separate from reading width. See `docs/layout-editing.md`.
+override sits on top of an Options → Sites global default. The spacing half of FR-25 ships as a
+simpler three-step per-site density (Compact / Cozy / Roomy) in the popup: CSS-only vertical
+row gap and direct-child `padding-block`, with Cozy leaving the page's own spacing untouched.
+See `docs/layout-editing.md`.
 
 **Implementation note (M7):** English and Bahasa Indonesia UI, the first-run welcome card,
 copyable diagnostics (FR-46), keyboard shortcuts (FR-47), deterministic fuzz tests, the

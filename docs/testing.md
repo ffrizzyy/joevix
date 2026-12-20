@@ -39,6 +39,7 @@ without a local server or real network. Subresources are fulfilled with `204`.
 | `theme.spec.ts`         | Enable, system scheme, cross-tab sync, global off, font size, reset          |
 | `edit.spec.ts`          | Reorder, hide, width, Done persistence, Escape restores the saved layout     |
 | `layout.spec.ts`        | Presets, override precedence, notices, persistence, natural-flow fallback    |
+| `density.spec.ts`       | Three-step per-site density, popup control, persistence, reset               |
 | `accessibility.spec.ts` | axe-core on options and popup, 320px width, arrow-key tabs, focusable import |
 | `shortcuts.spec.ts`     | All three commands registered; `edit-toggle` starts and cancels a session    |
 | `security.spec.ts`      | Hostile-page isolation, edit-host text, imports, reset, delete-all, SPA      |

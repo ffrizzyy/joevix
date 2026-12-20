@@ -49,6 +49,8 @@ export const FontFamilySchema = z.enum(['system', 'serif', 'mono']);
 export const TextAlignSchema = z.enum(['start', 'center']);
 export const LayoutPresetSchema = z.enum(['single', 'two', 'focus']);
 export type LayoutPreset = z.infer<typeof LayoutPresetSchema>;
+export const DensitySchema = z.enum(['compact', 'cozy', 'roomy']);
+export type Density = z.infer<typeof DensitySchema>;
 
 export const ThemeIdSchema = z
   .string()
@@ -106,6 +108,8 @@ export const SiteConfigSchema = z.object({
   hidden: z.array(z.string().min(1).max(64)).max(LIMITS.orderEntries).default([]),
   /** Per-site layout preset override; null follows the global default (FR-24). */
   layout: LayoutPresetSchema.nullable().default(null),
+  /** Three-step spacing density; cozy leaves the page's own spacing alone (FR-25). */
+  density: DensitySchema.default('cozy'),
   contentWidthPx: z.number().int().min(480).max(1200).default(720),
   /** Per-site size override; null means "use the theme's size" (FR-07). */
   fontSizePx: z.number().int().min(12).max(40).nullable().default(null),
