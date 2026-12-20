@@ -152,6 +152,10 @@ body {
   color: var(--jx-muted);
 }
 
+.sync-warning {
+  color: var(--jx-warning);
+}
+
 .mode-dot {
   width: 8px;
   height: 8px;

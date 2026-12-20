@@ -9,6 +9,8 @@ export const STORAGE_KEYS = {
   settings: 'joevix:settings',
   themes: 'joevix:themes',
   sites: 'joevix:sites',
+  /** Local watermark for the newest synced theme snapshot (FR-42). */
+  sync: 'joevix:sync',
 } as const;
 
 export const BUILTIN_THEME_IDS = [
@@ -127,6 +129,8 @@ export const SettingsSchema = z.object({
   defaultThemeId: z.union([z.literal('system'), ThemeIdSchema]).default('system'),
   /** Layout preset for sites that have no per-site override (FR-24). */
   defaultLayout: LayoutPresetSchema.default('single'),
+  /** Opt-in theme sync through browser sync storage; off by default (FR-42). */
+  syncThemes: z.boolean().default(false),
 });
 
 export type Settings = z.infer<typeof SettingsSchema>;

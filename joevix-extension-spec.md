@@ -155,7 +155,7 @@ Priority uses MoSCoW: **M** must, **S** should, **C** could, **W** will not (thi
 | ----- | -------------------------------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------- |
 | FR-40 | All settings stored locally in the browser                                             | M   | No network calls; data present after restart                                       |
 | FR-41 | Export and import of all settings, validated before applying                           | S   | One versioned envelope; invalid or oversized file rejected (8.4)                   |
-| FR-42 | Optional sync of themes via the browser's built-in sync                                | C   | Not in v1                                                                          |
+| FR-42 | Optional sync of themes via the browser's built-in sync                                | C   | Post-1.0: opt-in, custom themes only, off by default, last-write-wins, local fallback with notice |
 | FR-43 | "Delete all my data" button                                                            | M   | Clears storage, revokes optional host permissions, unregisters scripts             |
 | FR-44 | Plain-language privacy panel stating what is stored and that nothing leaves the device | M   | Text matches the stored keys exactly                                               |
 | FR-45 | Global "turn off everywhere" switch                                                    | M   | Disables all sites without deleting settings                                       |
@@ -386,8 +386,8 @@ type SiteConfig = {
 
 | Area            | Used for                        | Limit              | Behavior at limit                                                            |
 | --------------- | ------------------------------- | ------------------ | ---------------------------------------------------------------------------- |
-| `storage.local` | Meta, settings, themes, sites   | 10 MB (Chrome MV3) | Write fails cleanly; UI reports "Storage is full" and offers export + delete |
-| `storage.sync`  | Not used in v1 (FR-42 deferred) | —                  | —                                                                            |
+| `storage.local` | Meta, settings, themes, sites, sync watermark | 10 MB (Chrome MV3) | Write fails cleanly; UI reports "Storage is full" and offers export + delete |
+| `storage.sync`  | Optional custom-theme snapshot (`joevix:themes`), only when Sync themes is on | 8 KB per item (Chrome); snapshot capped at 7600 bytes | Toggle stays off with a notice; themes remain local and editable |
 
 ### 5.4 Migrations
 
@@ -661,11 +661,11 @@ Declared content scripts require host permission at install time, which would me
 
 ### 8.4 Data handling and privacy
 
-- Local-only storage; no analytics, telemetry, or identifiers.
+- Device-local storage by default; optional theme sync (FR-42) copies custom themes only to browser sync; no analytics, telemetry, or identifiers.
 - The privacy panel lists the exact storage keys and offers export and full deletion.
 - Imports: one versioned envelope, maximum 256 KB, per-item caps (100 themes, 500 sites), schema validated, and applied only after a summary is shown.
 - Import never merges silently: the user chooses Replace or Merge.
-- Optional sync (FR-42) is deferred; when added it will store themes only, never sites.
+- Optional sync (FR-42) is off by default and stores custom themes only under `joevix:themes` in `storage.sync`, never sites, settings, or built-ins. Last write wins by `updatedAt`; importing a backup never enables it; a failed or unavailable sync leaves themes local with a notice; **Delete all my data** clears the synced snapshot too.
 - A short privacy policy ships in `docs/` and in the About tab.
 
 ### 8.5 Secure development practices
@@ -749,12 +749,12 @@ Declared content scripts require host permission at install time, which would me
 **Fixed in 0.2:** M1 no longer depends on the permission system built in M3; it uses `activeTab` for one-shot injection. FR-10, FR-34, FR-42, FR-45, FR-46, FR-47 now have explicit homes or are marked deferred:
 
 - FR-10 (theme export) — M6, alongside the settings envelope.
-- FR-42 (sync) — deferred, not in 1.0.
+- FR-42 (sync) — added post-1.0 as opt-in custom-theme sync (off by default).
 - FR-45 (global off) — M6.
 - FR-46 (copy diagnostics) — M7.
 - FR-47 (shortcuts) — M7.
 
-Deferred ideas (not committed): schedules (FR-11), element picker for adapters (FR-36), sync (FR-42), more layout presets, additional languages.
+Deferred ideas (not committed): schedules (FR-11), element picker for adapters (FR-36), more layout presets, additional languages.
 
 **Implementation note (M5):** The in-page editor shipped in 1.0 with FR-20, 21, 22, 23, 25
 (reading width), and 26: outlines, drag and keyboard reorder, hide/show, undo/redo, and the
@@ -779,6 +779,15 @@ persistent ring buffer is deferred; **Copy diagnostics** is the on-demand v1.0 p
 baselines from the testing strategy are not in CI; functional E2E and axe cover the shipped
 flows. Human usability sessions and a manual screen-reader pass remain open in
 `docs/release-1.0.md`.
+
+**Implementation note (post-1.0):** FR-24 layout presets and FR-25 spacing density shipped as
+described above. FR-42 adds an optional **Sync themes** switch in Options → Data and privacy. The
+service worker writes `{ schemaVersion, updatedAt, themes }` to `storage.sync` under
+`joevix:themes` with custom themes only, records a local watermark in `joevix:sync`, adopts a
+newer remote snapshot when sync is on and repaints open tabs, and ignores stale snapshots. The
+snapshot is capped at 7600 bytes; sync failures report a notice and keep themes local. The
+`joevix:sync` watermark is excluded from store-change listeners so it does not trigger extra tab
+syncs.
 
 ---
 

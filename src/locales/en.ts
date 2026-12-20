@@ -102,8 +102,12 @@ export const en = {
   importFailed: 'This file is not a valid Joevix backup. Nothing was changed.',
   privacyTitle: 'What Joevix stores',
   privacyBody:
-    'Joevix stores your themes, per-site settings, and two preference flags in this browser only. It does not store page text, browsing history, or identifiers. It makes no network requests and has no analytics or accounts.',
-  privacyKeys: 'Storage keys: joevix:meta, joevix:settings, joevix:themes, joevix:sites.',
+    'Joevix stores themes, per-site settings, and preferences here. With theme sync on, custom themes also go to browser sync. No page text, history, identifiers, or network requests.',
+  privacyKeys:
+    'Keys: joevix:meta, joevix:settings, joevix:themes, joevix:sites, joevix:sync. Optional sync key: joevix:themes.',
+  syncThemesTitle: 'Sync themes',
+  syncThemesHint: 'Optional. Only custom themes sync; sites and settings stay here.',
+  syncError: 'Themes cannot sync now. They stay on this device.',
   aboutBody:
     'Joevix changes how pages look on your screen. It never copies page content and never sends anything anywhere.',
   version: 'Version',

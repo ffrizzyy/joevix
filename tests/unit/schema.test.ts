@@ -126,6 +126,17 @@ describe('SettingsSchema', () => {
     expect(settings.onboarded).toBe(false);
     expect(settings.defaultThemeId).toBe('system');
     expect(settings.defaultLayout).toBe('single');
+    expect(settings.syncThemes).toBe(false);
+  });
+
+  it('accepts only a boolean opt-in for theme sync', () => {
+    expect(SettingsSchema.safeParse({ syncThemes: true }).success).toBe(true);
+    expect(SettingsSchema.safeParse({ syncThemes: 'yes' }).success).toBe(false);
+    expect(
+      UiCommandSchema.safeParse({ type: 'set-sync-themes', enabled: true }).success,
+    ).toBe(true);
+    expect(UiCommandSchema.safeParse({ type: 'get-sync-status' }).success).toBe(true);
+    expect(UiCommandSchema.safeParse({ type: 'set-sync-themes' }).success).toBe(false);
   });
 
   it('resolves a site override over the global default', () => {

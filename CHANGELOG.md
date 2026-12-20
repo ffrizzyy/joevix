@@ -16,6 +16,12 @@ All notable changes to Joevix are documented here. The format follows
   Compact, and Roomy — adjusts vertical spacing between sections with CSS only and never
   hides content or changes reading width.
 
+- **Optional theme sync (FR-42):** Off by default. Turning on **Sync themes** in Options → Data
+  and privacy copies only your custom themes through the browser's sync storage; sites,
+  settings, and page data stay on the device. Last write wins; if sync is unavailable or the
+  snapshot exceeds the per-item quota, themes stay local with a notice. Importing a backup never
+  enables sync, and **Delete all my data** removes the synced copy too.
+
 ## [1.0.6] - 2026-12-20
 
 ### Security

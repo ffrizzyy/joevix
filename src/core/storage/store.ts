@@ -109,7 +109,11 @@ export function onStoreChanged(listener: () => void): () => void {
     area: string,
   ) => {
     if (area !== 'local') return;
-    if (Object.keys(changes).some((key) => key.startsWith('joevix:'))) listener();
+    if (
+      Object.keys(changes).some((key) => key.startsWith('joevix:') && key !== STORAGE_KEYS.sync)
+    ) {
+      listener();
+    }
   };
   browser.storage.onChanged.addListener(handler);
   return () => browser.storage.onChanged.removeListener(handler);

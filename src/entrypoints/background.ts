@@ -42,6 +42,18 @@ import {
 import { isExtensionPageSender } from '../core/sender';
 import { makeEnvelope, parseEnvelope } from '../core/storage/envelope';
 import {
+  SYNC_KEY,
+  clearSyncSnapshot,
+  makeSyncSnapshot,
+  parseSyncSnapshot,
+  readSyncMeta,
+  readSyncSnapshot,
+  writeSyncMeta,
+  writeSyncSnapshot,
+  type SyncError,
+  type SyncStatus,
+} from '../core/storage/sync';
+import {
   StorageFullError,
   clearAll,
   onStoreChanged,
@@ -309,6 +321,81 @@ async function syncAllTabs(): Promise<void> {
   }
 }
 
+async function syncStatus(): Promise<SyncStatus> {
+  const store = await readStore();
+  const meta = await readSyncMeta();
+  const remote = await readSyncSnapshot();
+  return {
+    enabled: store.settings.syncThemes,
+    available: remote.available,
+    error: store.settings.syncThemes ? meta.error : null,
+    updatedAt: meta.updatedAt,
+  };
+}
+
+/** Publishes local theme changes when sync is on (FR-42). */
+async function afterThemesChanged(): Promise<void> {
+  try {
+    const store = await readStore();
+    if (!store.settings.syncThemes) return;
+    const meta = await readSyncMeta();
+    const updatedAt = Math.max(Date.now(), meta.updatedAt + 1);
+    const snapshot = makeSyncSnapshot(store.themes, updatedAt);
+    const written = snapshot ? await writeSyncSnapshot(snapshot) : 'quota';
+    await writeSyncMeta({ updatedAt, error: written === 'ok' ? null : written });
+  } catch {
+    // The theme change is already saved locally.
+  }
+}
+
+async function enableThemeSync(): Promise<SyncStatus> {
+  const store = await readStore();
+  const meta = await readSyncMeta();
+  const remote = await readSyncSnapshot();
+  let error: SyncError | null = null;
+  if (!remote.available) {
+    error = 'unavailable';
+  } else if (remote.snapshot && store.themes.length === 0) {
+    // A fresh device pulls what other devices already published.
+    const themes = remote.snapshot.themes;
+    const updatedAt = remote.snapshot.updatedAt;
+    await updateStore((current) => ({
+      result: null,
+      changes: { themes, settings: { ...current.settings, syncThemes: true } },
+    }));
+    await writeSyncMeta({ updatedAt, error: null });
+    await syncAllTabs();
+  } else {
+    // Last write wins: opting in with local themes publishes them.
+    const updatedAt = Math.max(Date.now(), meta.updatedAt + 1, (remote.snapshot?.updatedAt ?? 0) + 1);
+    const snapshot = makeSyncSnapshot(store.themes, updatedAt);
+    const written = snapshot ? await writeSyncSnapshot(snapshot) : 'quota';
+    if (written === 'ok') {
+      await updateStore((current) => ({
+        result: null,
+        changes: { settings: { ...current.settings, syncThemes: true } },
+      }));
+      await writeSyncMeta({ updatedAt, error: null });
+    } else {
+      error = written;
+    }
+  }
+  const status = await syncStatus();
+  return error ? { ...status, enabled: false, error } : status;
+}
+
+async function applySyncedThemes(value: unknown): Promise<void> {
+  const snapshot = parseSyncSnapshot(value);
+  if (!snapshot) return;
+  const store = await readStore();
+  if (!store.settings.syncThemes) return;
+  const meta = await readSyncMeta();
+  if (snapshot.updatedAt <= meta.updatedAt) return;
+  await updateStore(() => ({ result: null, changes: { themes: snapshot.themes } }));
+  await writeSyncMeta({ updatedAt: snapshot.updatedAt, error: null });
+  await syncAllTabs();
+}
+
 type CommandTarget = {
   tabId?: number;
   url: string;
@@ -534,6 +621,18 @@ async function handleUi(
       return ok({ enabledEverywhere: command.enabled });
     }
 
+    case 'get-sync-status':
+      return ok(await syncStatus());
+
+    case 'set-sync-themes': {
+      if (command.enabled) return ok(await enableThemeSync());
+      await updateStore((store) => ({
+        result: null,
+        changes: { settings: { ...store.settings, syncThemes: false } },
+      }));
+      return ok(await syncStatus());
+    }
+
     case 'get-themes': {
       const store = await readStore();
       return ok({ themes: allThemes(store.themes) });
@@ -557,6 +656,7 @@ async function handleUi(
         themes.push({ ...command.theme, builtin: false, schemaVersion: SCHEMA_VERSION });
         return { result: null, changes: { themes } };
       });
+      await afterThemesChanged();
       // A theme that was just edited must repaint the sites already using it.
       await syncAllTabs();
       return ok({ saved: true });
@@ -573,6 +673,7 @@ async function handleUi(
         }
         return { result: null, changes: { themes, sites } };
       });
+      await afterThemesChanged();
       await syncAllTabs();
       return ok({ deleted: true });
     }
@@ -653,13 +754,20 @@ async function handleUi(
         const sites =
           command.mode === 'merge' ? { ...store.sites, ...parsed.value.sites } : parsed.value.sites;
         const changes: StoreChanges = { themes, sites };
-        if (parsed.value.settings) changes.settings = parsed.value.settings;
+        if (parsed.value.settings) {
+          // Theme sync stays an explicit opt-in on this device, never imported.
+          changes.settings = {
+            ...parsed.value.settings,
+            syncThemes: store.settings.syncThemes,
+          };
+        }
         return {
           result: { themes: themes.length, sites: Object.keys(sites).length },
           changes,
         };
       });
 
+      await afterThemesChanged();
       await reconcileRegistrations();
       await syncAllTabs();
       return ok(summary);
@@ -676,6 +784,7 @@ async function handleUi(
           // as required (for example, a host granted by an enterprise policy).
         }
       }
+      await clearSyncSnapshot();
       await unregisterAll();
       await clearAll();
       await syncAllTabs();
@@ -936,6 +1045,12 @@ export default defineBackground(() => {
         // Permission revocation cleanup is best effort.
       }
     })();
+  });
+
+  // Optional theme sync (FR-42): another device published a newer snapshot.
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync' || !changes[SYNC_KEY]) return;
+    void applySyncedThemes(changes[SYNC_KEY]?.newValue).catch(() => undefined);
   });
 
   // Cross-tab live sync (FR-37).
