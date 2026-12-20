@@ -307,6 +307,10 @@ body {
   background: var(--jx-surface);
 }
 
+.density-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .layout-option {
   min-width: 0;
   min-height: 36px;

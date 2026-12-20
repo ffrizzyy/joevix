@@ -70,7 +70,7 @@ test.describe('layout presets (FR-24)', () => {
     });
 
     const popup = await openInactivePopup(session, tabId);
-    const options = popup.locator('.layout-options button');
+    const options = popup.locator('[role="group"][aria-labelledby="layout-label"] button');
     await expect(options).toHaveCount(4);
     await expect(options.nth(2)).toHaveAttribute('aria-pressed', 'true');
     await options.nth(3).click();

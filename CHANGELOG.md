@@ -12,6 +12,10 @@ All notable changes to Joevix are documented here. The format follows
   move page content, skip unsupported sections with a popup notice, and apply only on screens
   760 px and wider.
 
+- **Spacing density (FR-25):** A three-step per-site density in the popup — Cozy (natural),
+  Compact, and Roomy — adjusts vertical spacing between sections with CSS only and never
+  hides content or changes reading width.
+
 ## [1.0.6] - 2026-12-20
 
 ### Security

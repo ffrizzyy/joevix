@@ -447,6 +447,14 @@ async function handleUi(
       });
     }
 
+    case 'set-density': {
+      const target = await resolveTarget(command.url, command.tabId);
+      if (!target) return fail(t('pageChanged'));
+      return mutateSite(target, (config) => ({ ...config, density: command.density }), {
+        after: async () => syncTab(target.tabId, target.url),
+      });
+    }
+
     case 'set-default-layout': {
       await updateStore((store) => ({
         result: null,

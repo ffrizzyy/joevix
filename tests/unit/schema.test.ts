@@ -63,6 +63,7 @@ describe('SiteConfigSchema', () => {
     expect(config.enabled).toBe(true);
     expect(config.themeId).toBe('system');
     expect(config.layout).toBeNull();
+    expect(config.density).toBe('cozy');
     expect(config.contentWidthPx).toBe(720);
     expect(config.fontSizePx).toBeNull();
     expect(config.order).toEqual([]);
@@ -80,6 +81,15 @@ describe('SiteConfigSchema', () => {
       expect(SiteConfigSchema.safeParse({ siteId: 'example.com', layout }).success).toBe(true);
     }
     expect(SiteConfigSchema.safeParse({ siteId: 'example.com', layout: 'grid' }).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts only the three density steps', () => {
+    for (const density of ['compact', 'cozy', 'roomy']) {
+      expect(SiteConfigSchema.safeParse({ siteId: 'example.com', density }).success).toBe(true);
+    }
+    expect(SiteConfigSchema.safeParse({ siteId: 'example.com', density: 'tight' }).success).toBe(
       false,
     );
   });
@@ -166,6 +176,21 @@ describe('edit-mode messages', () => {
     ).toBe(true);
     expect(
       UiCommandSchema.safeParse({ type: 'set-default-layout', layout: 'wide' }).success,
+    ).toBe(false);
+  });
+
+  it('parses density commands for a site', () => {
+    expect(
+      UiCommandSchema.safeParse({
+        type: 'set-density',
+        url: 'https://example.com/',
+        density: 'roomy',
+        tabId: 2,
+      }).success,
+    ).toBe(true);
+    expect(
+      UiCommandSchema.safeParse({ type: 'set-density', url: 'https://example.com/', density: 'large' })
+        .success,
     ).toBe(false);
   });
 

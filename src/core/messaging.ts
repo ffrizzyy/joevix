@@ -1,6 +1,7 @@
 import { z } from './zod';
 import { AdapterSchema } from './layout/adapter';
 import {
+  DensitySchema,
   LayoutPresetSchema,
   SettingsSchema,
   SiteConfigSchema,
@@ -49,6 +50,12 @@ export const UiCommandSchema = z.discriminatedUnion('type', [
     tabId: TabIdSchema,
   }),
   z.object({ type: z.literal('set-default-layout'), layout: LayoutPresetSchema }),
+  z.object({
+    type: z.literal('set-density'),
+    url: UrlSchema,
+    density: DensitySchema,
+    tabId: TabIdSchema,
+  }),
   z.object({ type: z.literal('reset-site'), url: UrlSchema, tabId: TabIdSchema }),
   z.object({ type: z.literal('start-edit'), url: UrlSchema, tabId: TabIdSchema }),
   z.object({ type: z.literal('set-enabled-everywhere'), enabled: z.boolean() }),

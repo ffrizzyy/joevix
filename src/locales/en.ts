@@ -26,6 +26,10 @@ export const en = {
   layoutNotEnough:
     'This page does not have enough movable sections for this layout. The normal layout is used.',
   diagLayout: 'Layout',
+  densityTitle: 'Spacing',
+  densityCompact: 'Compact',
+  densityCozy: 'Cozy',
+  densityRoomy: 'Roomy',
   resetSite: 'Reset this site',
   settings: 'Settings',
   privacy: 'Privacy',

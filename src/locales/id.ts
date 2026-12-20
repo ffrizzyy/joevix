@@ -29,6 +29,10 @@ export const id: Record<MessageKey, string> = {
   layoutNotEnough:
     'Halaman ini tidak memiliki cukup bagian yang dapat dipindahkan untuk tata letak ini. Tata letak normal digunakan.',
   diagLayout: 'Tata letak',
+  densityTitle: 'Jarak',
+  densityCompact: 'Rapat',
+  densityCozy: 'Nyaman',
+  densityRoomy: 'Lapang',
   resetSite: 'Atur ulang situs ini',
   settings: 'Pengaturan',
   privacy: 'Privasi',

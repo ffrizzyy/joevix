@@ -30,10 +30,8 @@ The full specification is in [`joevix-extension-spec.md`](./joevix-extension-spe
 
 Known gaps in this build:
 
-- Layout presets (FR-24) and the spacing half of FR-25 are not in this build. M5 ships edit
-  mode, drag and keyboard reorder, hide/show, 20-step undo/redo, and the per-site reading width.
 - Theme sync (FR-42) and the persistent A09 diagnostic ring buffer are deferred; **Copy
-  diagnostics** is the v1.0 troubleshooting path.
+  diagnostics** is the on-demand troubleshooting path.
 - The automated accessibility suite passes, but human usability sessions and a manual
   screen-reader pass are still release-checklist items (see `docs/testing.md` and
   `docs/release-1.0.md`).

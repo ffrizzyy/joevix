@@ -73,6 +73,18 @@ copied, or removed, and no section is hidden to make a preset fit.
 - Section reports include `layoutApplied` and `layoutSkipped`, so the popup can show those
   notices without storing any page content.
 
+## Spacing density (FR-25)
+
+Each site also has a three-step spacing density chosen in the popup's **Spacing** control:
+
+- **Cozy** (default) leaves the page's own spacing untouched.
+- **Compact** sets the container's `row-gap` to 4px and direct-child `padding-block` to 4px.
+- **Roomy** sets `row-gap` to 16px and direct-child `padding-block` to 12px.
+
+Density is vertical-only CSS scoped to the adapter container and its direct children. It never
+changes width, order, or visibility, works alongside any layout preset, and persists per site
+until the site is reset. Reading width remains a separate control in edit mode.
+
 ## Code map
 
 | File                            | Role                                                       |
@@ -80,17 +92,19 @@ copied, or removed, and no section is hidden to make a preset fit.
 | `src/core/layout/editor.ts`     | Pure draft, history, move, hide, width transitions         |
 | `src/core/layout/edit-ui.ts`    | Shadow-root bar, section list, drag, width slider          |
 | `src/core/layout/detect.ts`     | Section detection and `planLayoutPreset()`                 |
-| `src/core/layout/sections.ts`   | `buildLayoutCss()`, presets, and selector safety           |
+| `src/core/layout/sections.ts`   | `buildLayoutCss()`, presets, density, and selector safety  |
 | `src/entrypoints/inject.ts`     | Session lifecycle, section marking, apply/report           |
-| `src/entrypoints/background.ts` | `set-layout`, `set-default-layout`, sanitized `layout-save`|
-| `src/entrypoints/popup/app.tsx` | Per-site layout control and preset notices                 |
+| `src/entrypoints/background.ts` | `set-layout`, `set-default-layout`, `set-density`, layout save|
+| `src/entrypoints/popup/app.tsx` | Per-site layout/density controls and preset notices        |
 | `src/entrypoints/options/app.tsx` | Global default layout control                            |
 
-Unit tests cover the transitions, history cap, CSS scoping, width bounds, preset placement and
-the DOM interactions (`tests/unit/editor.test.ts`, `edit-ui.test.ts`, `sections.test.ts`,
-`detect.test.ts`). The Playwright suite drives a synthetic Genius lyric fixture through reorder,
-hide, width, Done, Escape, and reload (`tests/e2e/edit.spec.ts`), and presets, override precedence,
-notices, and persistence (`tests/e2e/layout.spec.ts`); see [`testing.md`](./testing.md).
+Unit tests cover the transitions, history cap, CSS scoping, width bounds, preset placement,
+density rules and the DOM interactions (`tests/unit/editor.test.ts`, `edit-ui.test.ts`,
+`sections.test.ts`, `detect.test.ts`). The Playwright suite drives a synthetic Genius lyric
+fixture through reorder, hide, width, Done, Escape, and reload (`tests/e2e/edit.spec.ts`),
+presets, override precedence, notices, and persistence (`tests/e2e/layout.spec.ts`), and
+three-step density persistence and reset (`tests/e2e/density.spec.ts`); see
+[`testing.md`](./testing.md).
 
 ## Diagnostics
 
@@ -98,8 +112,3 @@ If edit mode is unavailable, open the popup and use **Copy diagnostics**. It rep
 id and version, the effective layout preset, how many sections were found, and the adapter labels
 that did not match, without including page text. `get-diagnostics` reads the last in-memory section
 report for the tab; the report is rebuilt on every page load.
-
-## Deferred
-
-The spacing half of FR-25 (density and spacing controls) is not part of this change. Reading width
-already ships on its own.

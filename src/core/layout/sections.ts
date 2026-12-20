@@ -1,4 +1,4 @@
-import type { LayoutPreset } from '../model';
+import type { Density, LayoutPreset } from '../model';
 
 const FORBIDDEN_SELECTOR_TOKENS = [
   ':has(',
@@ -71,6 +71,8 @@ export type LayoutInput = {
   layout?: LayoutPreset;
   /** Keys the preset can place: one direct child each, ordered with the primary first. */
   placeable?: readonly string[];
+  /** FR-25 spacing density; cozy keeps the page's natural spacing. */
+  density?: Density;
 };
 
 const WIDTH_MIN = 480;
@@ -101,6 +103,15 @@ export function buildLayoutCss(input: LayoutInput): string {
         `${container} { max-width: ${width}px !important; margin-left: auto !important; margin-right: auto !important; }`,
       );
     }
+  }
+
+  // FR-25: spacing density is vertical only. Cozy leaves the page untouched;
+  // compact and roomy adjust the container's row gap and direct-child padding
+  // without changing width, order, or visibility.
+  if (input.density && input.density !== 'cozy') {
+    const spacing = input.density === 'compact' ? { gap: 4, pad: 4 } : { gap: 16, pad: 12 };
+    blocks.push(`${container} { row-gap: ${spacing.gap}px !important; }`);
+    blocks.push(`${container} > * { padding-block: ${spacing.pad}px !important; }`);
   }
 
   input.order.forEach((key, index) => {
