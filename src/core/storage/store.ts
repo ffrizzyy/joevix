@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { t } from '../i18n';
+import { t } from '../i18n-bg';
 import { LIMITS } from '../limits';
 import { STORAGE_KEYS, type Settings, type SitesRecord, type Store, type Theme } from '../model';
 import { migrate } from './migrate';

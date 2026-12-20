@@ -1,7 +1,7 @@
 import { browser, type Browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { adapterForUrl } from '../adapters';
-import { t } from '../core/i18n';
+import { t } from '../core/i18n-bg';
 import { getBuiltinTheme, systemTheme } from '../core/theme/builtins';
 import { allThemes, findTheme, nextThemeId } from '../core/theme/resolve';
 import {
