@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import { t } from '../i18n-bg';
 import { LIMITS } from '../limits';
 import { STORAGE_KEYS, type Settings, type SitesRecord, type Store, type Theme } from '../model';
+import { appendLog } from './log';
 import { migrate } from './migrate';
 
 export class StorageFullError extends Error {
@@ -31,18 +32,26 @@ async function write(items: Record<string, unknown>): Promise<void> {
   try {
     await browser.storage.local.set(items);
   } catch (error) {
-    if (isQuotaError(error)) throw new StorageFullError();
+    if (isQuotaError(error)) {
+      void appendLog({ kind: 'quota' });
+      throw new StorageFullError();
+    }
+    void appendLog({ kind: 'storage' });
     throw error;
   }
 }
 
 function assertLimits(store: Store): void {
-  if (store.themes.length > LIMITS.themes) throw new StorageFullError();
-  if (Object.keys(store.sites).length > LIMITS.sites) throw new StorageFullError();
-  const bytes = new TextEncoder().encode(
-    JSON.stringify({ themes: store.themes, sites: store.sites, settings: store.settings }),
-  ).byteLength;
-  if (bytes > LIMITS.totalSerializedBytes) throw new StorageFullError();
+  if (
+    store.themes.length > LIMITS.themes ||
+    Object.keys(store.sites).length > LIMITS.sites ||
+    new TextEncoder().encode(
+      JSON.stringify({ themes: store.themes, sites: store.sites, settings: store.settings }),
+    ).byteLength > LIMITS.totalSerializedBytes
+  ) {
+    void appendLog({ kind: 'quota' });
+    throw new StorageFullError();
+  }
 }
 
 function itemsFor(changes: StoreChanges): Record<string, unknown> {
@@ -110,7 +119,9 @@ export function onStoreChanged(listener: () => void): () => void {
   ) => {
     if (area !== 'local') return;
     if (
-      Object.keys(changes).some((key) => key.startsWith('joevix:') && key !== STORAGE_KEYS.sync)
+      Object.keys(changes).some(
+        (key) => key.startsWith('joevix:') && key !== STORAGE_KEYS.sync && key !== STORAGE_KEYS.log,
+      )
     ) {
       listener();
     }

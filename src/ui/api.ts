@@ -27,8 +27,8 @@ export async function openOptions(hash = ''): Promise<void> {
   window.close();
 }
 
-export function downloadJson(filename: string, text: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
+function downloadFile(filename: string, text: string, type: string): void {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -36,6 +36,14 @@ export function downloadJson(filename: string, text: string): void {
   anchor.rel = 'noopener';
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function downloadJson(filename: string, text: string): void {
+  downloadFile(filename, text, 'application/json');
+}
+
+export function downloadText(filename: string, text: string): void {
+  downloadFile(filename, text, 'text/plain');
 }
 
 /**

@@ -19,10 +19,18 @@ describe('locales (NFR-09)', () => {
 
   it('mirrors the service-worker subset from the full catalogs', () => {
     expect(Object.keys(bgId).sort()).toEqual(Object.keys(bgEn).sort());
+    const fullEn = en as Record<string, string>;
+    const fullId = id as Record<string, string>;
     for (const key of Object.keys(bgEn) as Array<keyof typeof bgEn>) {
-      expect(bgEn[key], key).toBe(en[key]);
-      expect(bgId[key], key).toBe(id[key]);
+      // Background-only strings stay out of the bundled UI catalogs (bundle budget).
+      if (key in fullEn) {
+        expect(bgEn[key], key).toBe(fullEn[key]);
+        expect(bgId[key], key).toBe(fullId[key]);
+      }
     }
+    const bgOnly = Object.keys(bgEn).filter((key) => !(key in fullEn));
+    expect(bgOnly.length).toBeGreaterThan(0);
+    for (const key of bgOnly) expect(fullEn[key], key).toBeUndefined();
     expect(typeof tBg('errorGeneric')).toBe('string');
   });
 

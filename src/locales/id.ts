@@ -1,9 +1,7 @@
 import type { MessageKey } from './en';
-import { editId } from './edit/id';
 
 /** Bahasa Indonesia (NFR-09). Mirrors every key in `en.ts`. */
 export const id: Record<MessageKey, string> = {
-  ...editId,
   appName: 'Joevix',
   onThisSite: 'Di situs ini',
   theme: 'Tema',
@@ -22,8 +20,7 @@ export const id: Record<MessageKey, string> = {
   layoutTwo: 'Dua kolom',
   layoutFocus: 'Fokus',
   defaultLayoutTitle: 'Tata letak bawaan',
-  layoutDefaultHint:
-    'Situs yang memakai bawaan mengikuti pilihan ini. Ubah untuk situs di popup.',
+  layoutDefaultHint: 'Situs yang memakai bawaan mengikuti pilihan ini. Ubah untuk situs di popup.',
   layoutSkipped:
     'Beberapa bagian di halaman ini tidak mendukung tata letak ini dan tetap di posisi normalnya.',
   layoutNotEnough:
@@ -60,28 +57,6 @@ export const id: Record<MessageKey, string> = {
   diagMissing: 'Hilang',
   diagNoReport: 'Belum ada laporan halaman. Muat ulang halaman, lalu salin lagi.',
   notResponding: 'Joevix tidak merespons.',
-  storageFull:
-    'Penyimpanan browser Anda penuh. Ekspor cadangan, lalu hapus tema yang tidak lagi digunakan.',
-  errorGeneric: 'Terjadi kesalahan. Tidak ada yang diubah.',
-  pageCannotBeThemed: 'Halaman ini tidak dapat diubah tampilannya.',
-  pageChanged: 'Halaman berubah. Buka kembali Joevix di halaman yang ingin diubah.',
-  themeNoLongerExists: 'Tema itu tidak ada lagi.',
-  needsAccess: 'Joevix memerlukan akses ke situs ini untuk mengubah tampilannya.',
-  openPageFirst: 'Buka halaman terlebih dahulu.',
-  enableFirst: 'Aktifkan Joevix untuk situs ini terlebih dahulu.',
-  noAdapter: 'Halaman ini tidak memiliki adaptor tata letak.',
-  cannotEditNow: 'Halaman ini tidak dapat diedit saat ini.',
-  cannotSavePage: 'Halaman ini tidak dapat disimpan.',
-  unknownCommand: 'Perintah tidak dikenal.',
-  malformedCommand: 'Perintah tidak valid.',
-  notAPage: 'Bukan halaman.',
-  loadSettingsFailed: 'Pengaturan tidak dapat dimuat.',
-  importTooLarge: 'Berkas ini lebih besar dari 256 KB.',
-  importInvalidJson: 'Berkas ini bukan JSON yang valid.',
-  importInvalidBackup: 'Berkas ini bukan cadangan Joevix yang valid. Tidak ada yang diubah.',
-  importNewerVersion:
-    'Cadangan ini dibuat oleh versi Joevix yang lebih baru. Perbarui Joevix terlebih dahulu.',
-  importTooManySites: 'Cadangan dapat memuat paling banyak 500 situs.',
   optionsTitle: 'Pengaturan Joevix',
   tabThemes: 'Tema',
   tabSites: 'Situs',
@@ -106,12 +81,18 @@ export const id: Record<MessageKey, string> = {
   importFailed: 'Berkas ini bukan cadangan Joevix yang valid. Tidak ada yang diubah.',
   privacyTitle: 'Apa yang disimpan Joevix',
   privacyBody:
-    'Joevix menyimpan tema, pengaturan situs, dan preferensi di sini. Jika sinkronisasi tema aktif, hanya tema kustom yang masuk ke sinkronisasi browser. Tanpa teks halaman, riwayat, pengenal, atau permintaan jaringan.',
+    'Joevix menyimpan tema, pengaturan situs, preferensi, dan log lokal peristiwa adaptor dan galat selama 30 hari di sini. Dengan sinkronisasi tema aktif, hanya tema kustom yang masuk ke sinkronisasi browser. Tanpa teks halaman, riwayat, pengenal, atau permintaan jaringan.',
   privacyKeys:
-    'Kunci: joevix:meta, joevix:settings, joevix:themes, joevix:sites, joevix:sync. Kunci sinkronisasi opsional: joevix:themes.',
+    'Kunci: joevix:meta, joevix:settings, joevix:themes, joevix:sites, joevix:sync, joevix:log. Kunci sinkronisasi opsional: joevix:themes.',
   syncThemesTitle: 'Sinkronkan tema',
   syncThemesHint: 'Opsional. Menyalin tema kustom saja; situs dan pengaturan tetap di sini.',
   syncError: 'Sinkronisasi tema gagal. Tema tetap di perangkat ini.',
+  logTitle: 'Log diagnostik',
+  logHint: 'Menyimpan 100 peristiwa adaptor dan galat terakhir selama 30 hari. Tanpa teks halaman.',
+  logExportJson: 'Ekspor JSON',
+  logExportText: 'Ekspor teks',
+  logClear: 'Hapus log',
+  logCleared: 'Log diagnostik dihapus.',
   aboutBody:
     'Joevix mengubah tampilan halaman di layar Anda. Joevix tidak pernah menyalin konten halaman dan tidak pernah mengirim apa pun ke mana pun.',
   version: 'Versi',

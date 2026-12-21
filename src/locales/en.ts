@@ -1,7 +1,4 @@
-import { editEn } from './edit/en';
-
 export const en = {
-  ...editEn,
   appName: 'Joevix',
   onThisSite: 'On this site',
   theme: 'Theme',
@@ -22,7 +19,8 @@ export const en = {
   defaultLayoutTitle: 'Default layout',
   layoutDefaultHint:
     'Sites using the default follow this layout. Override it for a site in the popup.',
-  layoutSkipped: 'Some sections on this page cannot use this layout and stay in their normal position.',
+  layoutSkipped:
+    'Some sections on this page cannot use this layout and stay in their normal position.',
   layoutNotEnough:
     'This page does not have enough movable sections for this layout. The normal layout is used.',
   diagLayout: 'Layout',
@@ -57,27 +55,6 @@ export const en = {
   diagMissing: 'Missing',
   diagNoReport: 'No page report yet. Reload the page, then copy again.',
   notResponding: 'Joevix is not responding.',
-  storageFull:
-    'Your browser storage is full. Export a backup, then delete a theme you no longer use.',
-  errorGeneric: 'Something went wrong. Nothing was changed.',
-  pageCannotBeThemed: 'This page cannot be themed.',
-  pageChanged: 'The page changed. Reopen Joevix on the page you want to change.',
-  themeNoLongerExists: 'That theme no longer exists.',
-  needsAccess: 'Joevix needs access to this site to change how it looks.',
-  openPageFirst: 'Open a page first.',
-  enableFirst: 'Turn Joevix on for this site first.',
-  noAdapter: 'This page has no layout adapter.',
-  cannotEditNow: 'This page cannot be edited right now.',
-  cannotSavePage: 'This page cannot be saved.',
-  unknownCommand: 'Unknown command.',
-  malformedCommand: 'Malformed command.',
-  notAPage: 'Not a page.',
-  loadSettingsFailed: 'Could not load settings.',
-  importTooLarge: 'This file is larger than 256 KB.',
-  importInvalidJson: 'This file is not valid JSON.',
-  importInvalidBackup: 'This file is not a valid Joevix backup. Nothing was changed.',
-  importNewerVersion: 'This backup was made by a newer version of Joevix. Update Joevix first.',
-  importTooManySites: 'A backup can hold at most 500 sites.',
   optionsTitle: 'Joevix settings',
   tabThemes: 'Themes',
   tabSites: 'Sites',
@@ -102,12 +79,18 @@ export const en = {
   importFailed: 'This file is not a valid Joevix backup. Nothing was changed.',
   privacyTitle: 'What Joevix stores',
   privacyBody:
-    'Joevix stores themes, per-site settings, and preferences here. With theme sync on, custom themes also go to browser sync. No page text, history, identifiers, or network requests.',
+    'Joevix stores themes, per-site settings, preferences, and a 30-day local log of adapter and error events here. With theme sync on, custom themes also go to browser sync. No page text, history, identifiers, or network requests.',
   privacyKeys:
-    'Keys: joevix:meta, joevix:settings, joevix:themes, joevix:sites, joevix:sync. Optional sync key: joevix:themes.',
+    'Keys: joevix:meta, joevix:settings, joevix:themes, joevix:sites, joevix:sync, joevix:log. Optional sync key: joevix:themes.',
   syncThemesTitle: 'Sync themes',
   syncThemesHint: 'Optional. Only custom themes sync; sites and settings stay here.',
   syncError: 'Themes cannot sync now. They stay on this device.',
+  logTitle: 'Diagnostic log',
+  logHint: 'Keeps the last 100 adapter and error events for 30 days. No page text.',
+  logExportJson: 'Export JSON',
+  logExportText: 'Export text',
+  logClear: 'Clear log',
+  logCleared: 'Diagnostic log cleared.',
   aboutBody:
     'Joevix changes how pages look on your screen. It never copies page content and never sends anything anywhere.',
   version: 'Version',

@@ -4,7 +4,7 @@ import { browser } from 'wxt/browser';
 import { t } from '../../core/i18n';
 import type { LayoutPreset, Settings, SiteConfig, Theme } from '../../core/model';
 import type { SyncStatus } from '../../core/storage/sync';
-import { downloadJson, send } from '../../ui/api';
+import { downloadJson, downloadText, send } from '../../ui/api';
 import {
   IconAlert,
   IconCheck,
@@ -94,9 +94,7 @@ export function App() {
       return;
     }
     setSyncStatus(response.data);
-    setNotice(
-      response.data.error ? { kind: 'error', text: t('syncError') } : null,
-    );
+    setNotice(response.data.error ? { kind: 'error', text: t('syncError') } : null);
     await load();
   }
 
@@ -258,6 +256,33 @@ export function App() {
     }
     const stamp = new Date().toISOString().slice(0, 10);
     downloadJson(`joevix-backup-${stamp}.json`, response.data.json);
+  }
+
+  async function exportLog(format: 'json' | 'text'): Promise<void> {
+    setBusy(true);
+    const response = await send<{ json: string; text: string }>({ type: 'get-log' });
+    setBusy(false);
+    if (!response.ok) {
+      setNotice({ kind: 'error', text: response.error });
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === 'json') {
+      downloadJson(`joevix-log-${stamp}.json`, response.data.json);
+    } else {
+      downloadText(`joevix-log-${stamp}.txt`, response.data.text);
+    }
+  }
+
+  async function clearLog(): Promise<void> {
+    setBusy(true);
+    const response = await send({ type: 'clear-log' });
+    setBusy(false);
+    if (!response.ok) {
+      setNotice({ kind: 'error', text: response.error });
+      return;
+    }
+    setNotice({ kind: 'success', text: t('logCleared') });
   }
 
   async function importData(event: Event): Promise<void> {
@@ -590,15 +615,49 @@ export function App() {
               class="switch"
               aria-checked={syncStatus?.enabled ?? false}
               aria-label={t('syncThemesTitle')}
-              disabled={
-                busy || !syncStatus || (!syncStatus.enabled && !syncStatus.available)
-              }
+              disabled={busy || !syncStatus || (!syncStatus.enabled && !syncStatus.available)}
               onClick={() => void toggleThemeSync()}
             >
               <span class="switch-track" aria-hidden="true">
                 <span class="switch-knob" />
               </span>
             </button>
+          </div>
+
+          <div class="card row-card">
+            <div>
+              <h2 class="card-title">{t('logTitle')}</h2>
+              <p class="meta">{t('logHint')}</p>
+            </div>
+            <div class="actions">
+              <button
+                type="button"
+                class="btn"
+                disabled={busy}
+                onClick={() => void exportLog('json')}
+              >
+                <IconDownload size={15} />
+                {t('logExportJson')}
+              </button>
+              <button
+                type="button"
+                class="btn"
+                disabled={busy}
+                onClick={() => void exportLog('text')}
+              >
+                <IconDownload size={15} />
+                {t('logExportText')}
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger"
+                disabled={busy}
+                onClick={() => void clearLog()}
+              >
+                <IconTrash size={15} />
+                {t('logClear')}
+              </button>
+            </div>
           </div>
 
           <div class="actions">
