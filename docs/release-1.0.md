@@ -92,7 +92,9 @@ they need a real browser prompt, pointer gesture, or human:
 
 ## Manual release checks
 
-These cannot be completed in the build environment and remain open for the maintainer:
+These cannot be completed in the build environment and remain open for the maintainer. Follow
+[`docs/manual-accessibility-usability-checklist.md`](./manual-accessibility-usability-checklist.md)
+for exact steps, recording sheets, and pass criteria:
 
 - Five-person usability test from spec 7.5 (target: at least four of five finish each task
   without help). No sessions have been recorded yet.

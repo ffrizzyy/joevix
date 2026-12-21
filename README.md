@@ -31,8 +31,9 @@ The full specification is in [`joevix-extension-spec.md`](./joevix-extension-spe
 Known gaps in this build:
 
 - The automated accessibility suite passes, but human usability sessions and a manual
-  screen-reader pass are still release-checklist items (see `docs/testing.md` and
-  `docs/release-1.0.md`).
+  screen-reader pass are still release-checklist items. Follow
+  [`docs/manual-accessibility-usability-checklist.md`](./docs/manual-accessibility-usability-checklist.md)
+  and record results there; see also `docs/testing.md` and `docs/release-1.0.md`.
 
 ### Post-1.0 additions
 

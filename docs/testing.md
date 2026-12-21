@@ -96,8 +96,12 @@ Dependabot run alongside CI.
 
 ## Still manual
 
+Run the step-by-step checks in
+[`docs/manual-accessibility-usability-checklist.md`](./manual-accessibility-usability-checklist.md)
+and record results there. None of these have been performed by CI yet:
+
 - Five-person usability test from spec 7.5.
-- Screen-reader pass with NVDA or VoiceOver (edit bar, live announcements, focus restoration).
+- Screen-reader pass with NVDA or VoiceOver (edit bar, live announcements, focus restoration, options tabs).
 - Windows High Contrast / forced-colors visual check.
 - Firefox install and permission flow; the Playwright suite is Chromium-only.
 - Real Chrome/Firefox shortcut UI remapping.
