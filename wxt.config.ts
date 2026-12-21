@@ -30,6 +30,8 @@ export default defineConfig({
   },
   vite: () => ({
     plugins: [preact()],
+    // MV3 targets support modulepreload natively; skip Vite's link polyfill.
+    build: { modulePreload: { polyfill: false } },
   }),
   manifest: ({ browser, mode }) => ({
     name: 'Joevix',

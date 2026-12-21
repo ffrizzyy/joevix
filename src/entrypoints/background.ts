@@ -40,6 +40,7 @@ import {
   type ParsedSiteUrl,
 } from '../core/site';
 import { isExtensionPageSender } from '../core/sender';
+import { appendLog, clearLog, exportLog, type LogKind } from '../core/storage/log';
 import { makeEnvelope, parseEnvelope } from '../core/storage/envelope';
 import {
   SYNC_KEY,
@@ -82,6 +83,15 @@ function toMessage(error: unknown): string {
 
 function isExtensionPage(sender: Browser.runtime.MessageSender): boolean {
   return isExtensionPageSender(sender, browser.runtime.id, browser.runtime.getURL(''));
+}
+
+/** A09 events keep metadata only: origin, adapter id, time, and kind. */
+function logEvent(kind: LogKind, url: string | null | undefined, adapterId?: string | null): void {
+  void appendLog({
+    kind,
+    origin: parseSiteUrl(url)?.origin ?? null,
+    adapter: adapterId ?? adapterForUrl(url ?? '')?.id ?? null,
+  });
 }
 
 async function hasPermission(originPattern: string): Promise<boolean> {
@@ -159,6 +169,8 @@ async function inject(tabId: number): Promise<boolean> {
     await browser.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT_PATH] });
     return true;
   } catch {
+    const tab = await browser.tabs.get(tabId).catch(() => undefined);
+    logEvent('inject', tab?.url ?? null);
     return false;
   }
 }
@@ -177,7 +189,8 @@ async function sendToTab(tabId: number | undefined, message: unknown): Promise<b
 async function startEditInTab(tabId: number): Promise<boolean> {
   try {
     const response = (await browser.tabs.sendMessage(tabId, { type: 'edit-start' })) as
-      { ok?: boolean } | undefined;
+      | { ok?: boolean }
+      | undefined;
     return response?.ok === true;
   } catch {
     return false;
@@ -300,6 +313,7 @@ async function syncTab(tabId: number | undefined, expectedUrl: string): Promise<
 
     const delivered = await sendToTab(tabId, { type: 'apply', payload });
     if (!delivered) {
+      logEvent('apply', tab.url);
       // The content script asks for its payload on boot (`content-hello`).
       await inject(tabId);
     }
@@ -367,7 +381,11 @@ async function enableThemeSync(): Promise<SyncStatus> {
     await syncAllTabs();
   } else {
     // Last write wins: opting in with local themes publishes them.
-    const updatedAt = Math.max(Date.now(), meta.updatedAt + 1, (remote.snapshot?.updatedAt ?? 0) + 1);
+    const updatedAt = Math.max(
+      Date.now(),
+      meta.updatedAt + 1,
+      (remote.snapshot?.updatedAt ?? 0) + 1,
+    );
     const snapshot = makeSyncSnapshot(store.themes, updatedAt);
     const written = snapshot ? await writeSyncSnapshot(snapshot) : 'quota';
     if (written === 'ok') {
@@ -787,9 +805,17 @@ async function handleUi(
       await clearSyncSnapshot();
       await unregisterAll();
       await clearAll();
+      await clearLog();
       await syncAllTabs();
       return ok({ deleted: true });
     }
+
+    case 'get-log':
+      return ok(await exportLog());
+
+    case 'clear-log':
+      await clearLog();
+      return ok({ cleared: true });
 
     case 'get-diagnostics': {
       const tabs = await browser.tabs.query({ active: true, currentWindow: true });
@@ -981,6 +1007,7 @@ export default defineBackground(() => {
       if (tabId !== undefined) {
         if (siteId && report.data.adapterId !== null) {
           sectionReports.set(tabId, { siteId, report: report.data });
+          logEvent('detect', sender.url, report.data.adapterId);
         } else {
           sectionReports.delete(tabId);
         }

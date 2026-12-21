@@ -151,16 +151,16 @@ Priority uses MoSCoW: **M** must, **S** should, **C** could, **W** will not (thi
 
 **Settings and data**
 
-| ID    | Requirement                                                                            | Pri | Acceptance                                                                         |
-| ----- | -------------------------------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------- |
-| FR-40 | All settings stored locally in the browser                                             | M   | No network calls; data present after restart                                       |
-| FR-41 | Export and import of all settings, validated before applying                           | S   | One versioned envelope; invalid or oversized file rejected (8.4)                   |
+| ID    | Requirement                                                                            | Pri | Acceptance                                                                                        |
+| ----- | -------------------------------------------------------------------------------------- | --- | ------------------------------------------------------------------------------------------------- |
+| FR-40 | All settings stored locally in the browser                                             | M   | No network calls; data present after restart                                                      |
+| FR-41 | Export and import of all settings, validated before applying                           | S   | One versioned envelope; invalid or oversized file rejected (8.4)                                  |
 | FR-42 | Optional sync of themes via the browser's built-in sync                                | C   | Post-1.0: opt-in, custom themes only, off by default, last-write-wins, local fallback with notice |
-| FR-43 | "Delete all my data" button                                                            | M   | Clears storage, revokes optional host permissions, unregisters scripts             |
-| FR-44 | Plain-language privacy panel stating what is stored and that nothing leaves the device | M   | Text matches the stored keys exactly                                               |
-| FR-45 | Global "turn off everywhere" switch                                                    | M   | Disables all sites without deleting settings                                       |
-| FR-46 | Copy diagnostics to clipboard (no network)                                             | S   | Produces a short text report with version, site, adapter id, and selector failures |
-| FR-47 | Keyboard shortcuts for open popup, toggle edit mode, cycle theme                       | C   | Configurable in the browser's shortcut UI                                          |
+| FR-43 | "Delete all my data" button                                                            | M   | Clears storage, revokes optional host permissions, unregisters scripts                            |
+| FR-44 | Plain-language privacy panel stating what is stored and that nothing leaves the device | M   | Text matches the stored keys exactly                                                              |
+| FR-45 | Global "turn off everywhere" switch                                                    | M   | Disables all sites without deleting settings                                                      |
+| FR-46 | Copy diagnostics to clipboard (no network)                                             | S   | Produces a short text report with version, site, adapter id, and selector failures                |
+| FR-47 | Keyboard shortcuts for open popup, toggle edit mode, cycle theme                       | C   | Configurable in the browser's shortcut UI                                                         |
 
 **Explicitly out of scope (W for v1)**
 
@@ -328,6 +328,17 @@ joevix:meta      { schemaVersion: number }
 joevix:settings  { enabledEverywhere, onboarded, defaultThemeId }
 joevix:themes    Theme[]            (user themes only; built-ins live in code)
 joevix:sites     Record<siteId, SiteConfig>
+joevix:sync      { updatedAt, error } (FR-42 local sync watermark)
+joevix:log       LogEvent[]         (A09 diagnostic ring buffer, at most 100 events)
+```
+
+```ts
+type LogEvent = {
+  at: number; // epoch ms
+  kind: 'detect' | 'apply' | 'inject' | 'storage' | 'quota';
+  origin: string | null;
+  adapter: string | null;
+};
 ```
 
 ```ts
@@ -376,7 +387,8 @@ type SiteConfig = {
 - **`siteId`** is the page hostname, lowercased, with a single leading `www.` removed. `m.example.com` and `example.com` are separate sites in v1. This is documented in the privacy panel and tested.
 - **`originPattern`** is `scheme://host/*` (no `www.` normalization), used for `permissions.request` and `scripting.registerContentScripts`.
 - Every value is validated with a schema on write and on read. Invalid values fall back to defaults and the invalid record is dropped, never partially applied.
-- Only the documented keys are stored. No browsing history, no page text, no timestamps of visits.
+- Only the documented keys are stored. No browsing history, no page text, no timestamps of visits. The diagnostic log stores event timestamps and page origins only.
+- The diagnostic log (`joevix:log`) keeps at most 100 events from the last 30 days; older or malformed entries are dropped on read and append.
 - `order` must contain only known adapter keys and no duplicates. Missing keys are appended in adapter order at read time.
 - `hidden` is intersected with `order` at read time.
 - If `themeId` points at a deleted theme, the site falls back to the System theme and the popup shows a quiet notice (5.2).
@@ -384,10 +396,10 @@ type SiteConfig = {
 
 ### 5.3 Storage limits
 
-| Area            | Used for                        | Limit              | Behavior at limit                                                            |
-| --------------- | ------------------------------- | ------------------ | ---------------------------------------------------------------------------- |
-| `storage.local` | Meta, settings, themes, sites, sync watermark | 10 MB (Chrome MV3) | Write fails cleanly; UI reports "Storage is full" and offers export + delete |
-| `storage.sync`  | Optional custom-theme snapshot (`joevix:themes`), only when Sync themes is on | 8 KB per item (Chrome); snapshot capped at 7600 bytes | Toggle stays off with a notice; themes remain local and editable |
+| Area            | Used for                                                                      | Limit                                                 | Behavior at limit                                                                                            |
+| --------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `storage.local` | Meta, settings, themes, sites, sync watermark, diagnostic log                 | 10 MB (Chrome MV3)                                    | Store writes fail cleanly; UI reports "Storage is full" and offers export + delete. Log writes fail silently |
+| `storage.sync`  | Optional custom-theme snapshot (`joevix:themes`), only when Sync themes is on | 8 KB per item (Chrome); snapshot capped at 7600 bytes | Toggle stays off with a notice; themes remain local and editable                                             |
 
 ### 5.4 Migrations
 
@@ -592,18 +604,18 @@ Trust boundaries: web page (untrusted) → content script (limited trust, no sto
 
 ### 8.2 OWASP Top 10 (2021) mapping
 
-| OWASP item                                     | Risk for Joevix                                       | Control                                                                                                                                                                                                                                                                |
-| ---------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A01 Broken Access Control                      | Content script or page acting beyond its rights       | Content script has no storage, permission, or network API use (lint + review); service worker checks `sender.id` and `sender.url` on every message; site access is per origin and revocable                                                                            |
-| A02 Cryptographic Failures                     | Sensitive data exposure                               | No sensitive data collected; nothing transmitted; no secrets in code                                                                                                                                                                                                   |
-| A03 Injection                                  | DOM XSS, CSS injection from stored or imported values | No `innerHTML`, `eval`, or `new Function`; text via `textContent`; colors parsed to numbers and rebuilt as `#RRGGBB`; allowlisted CSS properties only; `url()`, `@import`, `expression()`, `image-set()`, and `attr()` never allowed; Trusted Types on extension pages |
-| A04 Insecure Design                            | Features that expand risk                             | Declarative rules only; no user scripts; no user adapters; threat model reviewed each milestone                                                                                                                                                                        |
-| A05 Security Misconfiguration                  | Broad permissions, weak CSP                           | Minimal permissions; optional host permissions fetched per origin; strict CSP (8.3); no `<all_urls>`                                                                                                                                                                   |
-| A06 Vulnerable and Outdated Components         | Library vulnerabilities                               | Few dependencies (Preact, Zod, WXT); committed lockfile; `pnpm audit` in CI; monthly updates                                                                                                                                                                           |
-| A07 Identification and Authentication Failures | Not applicable                                        | No accounts                                                                                                                                                                                                                                                            |
-| A08 Software and Data Integrity Failures       | Tampered build, malicious import                      | Pinned deps, reproducible CI build, checksums on release, schema + size limits on import, no remote code                                                                                                                                                               |
-| A09 Security Logging and Monitoring Failures   | Silent failure                                        | Copy diagnostics (FR-46) on demand, containing adapter labels and counts but no page text; persistent local ring buffer deferred from v1.0                                                                                                                             |
-| A10 Server-Side Request Forgery                | Not applicable                                        | No network code at all                                                                                                                                                                                                                                                 |
+| OWASP item                                     | Risk for Joevix                                       | Control                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A01 Broken Access Control                      | Content script or page acting beyond its rights       | Content script has no storage, permission, or network API use (lint + review); service worker checks `sender.id` and `sender.url` on every message; site access is per origin and revocable                                                                                                              |
+| A02 Cryptographic Failures                     | Sensitive data exposure                               | No sensitive data collected; nothing transmitted; no secrets in code                                                                                                                                                                                                                                     |
+| A03 Injection                                  | DOM XSS, CSS injection from stored or imported values | No `innerHTML`, `eval`, or `new Function`; text via `textContent`; colors parsed to numbers and rebuilt as `#RRGGBB`; allowlisted CSS properties only; `url()`, `@import`, `expression()`, `image-set()`, and `attr()` never allowed; Trusted Types on extension pages                                   |
+| A04 Insecure Design                            | Features that expand risk                             | Declarative rules only; no user scripts; no user adapters; threat model reviewed each milestone                                                                                                                                                                                                          |
+| A05 Security Misconfiguration                  | Broad permissions, weak CSP                           | Minimal permissions; optional host permissions fetched per origin; strict CSP (8.3); no `<all_urls>`                                                                                                                                                                                                     |
+| A06 Vulnerable and Outdated Components         | Library vulnerabilities                               | Few dependencies (Preact, Zod, WXT); committed lockfile; `pnpm audit` in CI; monthly updates                                                                                                                                                                                                             |
+| A07 Identification and Authentication Failures | Not applicable                                        | No accounts                                                                                                                                                                                                                                                                                              |
+| A08 Software and Data Integrity Failures       | Tampered build, malicious import                      | Pinned deps, reproducible CI build, checksums on release, schema + size limits on import, no remote code                                                                                                                                                                                                 |
+| A09 Security Logging and Monitoring Failures   | Silent failure                                        | Copy diagnostics (FR-46) on demand, containing adapter labels and counts but no page text; plus a local diagnostic ring buffer: last 100 detection, apply/injection, storage, and quota events from 30 days, storing kind, time, origin, and adapter id only, with JSON/text export and clear in Options |
+| A10 Server-Side Request Forgery                | Not applicable                                        | No network code at all                                                                                                                                                                                                                                                                                   |
 
 ### 8.3 Extension-specific controls
 
@@ -666,6 +678,7 @@ Declared content scripts require host permission at install time, which would me
 - Imports: one versioned envelope, maximum 256 KB, per-item caps (100 themes, 500 sites), schema validated, and applied only after a summary is shown.
 - Import never merges silently: the user chooses Replace or Merge.
 - Optional sync (FR-42) is off by default and stores custom themes only under `joevix:themes` in `storage.sync`, never sites, settings, or built-ins. Last write wins by `updatedAt`; importing a backup never enables it; a failed or unavailable sync leaves themes local with a notice; **Delete all my data** clears the synced snapshot too.
+- The diagnostic log (A09) stays in local storage under `joevix:log`: at most 100 events from 30 days, each with event kind, timestamp, page origin, and adapter id only, never page text, paths, or adapter labels. Options → Data and privacy exports it as JSON or plain text and clears it; **Delete all my data** clears it too. Logging failures are best effort and never break the main flow.
 - A short privacy policy ships in `docs/` and in the About tab.
 
 ### 8.5 Secure development practices
@@ -775,7 +788,8 @@ announcements. Human usability sessions and a screen-reader pass remain release-
 **Implementation note (M8):** v1.0.0 ships packaged Chrome and Firefox archives with SHA-256
 checksums, a manifest policy check, Trusted Types on extension pages, CodeQL and Dependabot, and
 a security E2E suite. The automated accessibility audit has no WCAG A/AA violations. The A09
-persistent ring buffer is deferred; **Copy diagnostics** is the on-demand v1.0 path. Screenshot
+persistent ring buffer was deferred in v1.0.0 and shipped post-1.0 (see below); **Copy
+diagnostics** remains the on-demand v1.0 path. Screenshot
 baselines from the testing strategy are not in CI; functional E2E and axe cover the shipped
 flows. Human usability sessions and a manual screen-reader pass remain open in
 `docs/release-1.0.md`.
@@ -788,6 +802,13 @@ newer remote snapshot when sync is on and repaints open tabs, and ignores stale 
 snapshot is capped at 7600 bytes; sync failures report a notice and keep themes local. The
 `joevix:sync` watermark is excluded from store-change listeners so it does not trigger extra tab
 syncs.
+
+A09 adds a local diagnostic ring buffer in `joevix:log`: adapter detection on section reports,
+apply/injection failures, and storage or quota errors are recorded with event kind, timestamp,
+page origin, and adapter id only (at most 100 events, 30 days). Options → Data and privacy
+exports the log as JSON or plain text and clears it; **Delete all my data** clears it too.
+`joevix:log` is excluded from store-change listeners and log writes are best effort, so logging
+never triggers tab syncs or breaks the main flow. A failed log write cannot recurse.
 
 ---
 
@@ -806,13 +827,13 @@ syncs.
 
 ## 13. Maintenance Plan
 
-| Task | Frequency |
-|---|---|---|
+| Task                                                       | Frequency                               |
+| ---------------------------------------------------------- | --------------------------------------- |
 | Check adapters against live sites and fix broken selectors | Monthly, or when a site visibly changes |
-| Update dependencies and review audit results | Monthly |
-| Re-test on latest Chrome and Firefox | Every browser major release |
-| Review permissions and CSP | Every release |
-| Review the threat model and decision log | Every two milestones |
+| Update dependencies and review audit results               | Monthly                                 |
+| Re-test on latest Chrome and Firefox                       | Every browser major release             |
+| Review permissions and CSP                                 | Every release                           |
+| Review the threat model and decision log                   | Every two milestones                    |
 
 **Adapter breakage handling:** when a selector stops matching, the affected section is skipped, a quiet notice appears in the popup, and the rest of the page is untouched. Fixing it means editing one small JSON file.
 

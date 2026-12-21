@@ -77,6 +77,8 @@ export const UiCommandSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('delete-all') }),
   z.object({ type: z.literal('get-diagnostics') }),
+  z.object({ type: z.literal('get-log') }),
+  z.object({ type: z.literal('clear-log') }),
   z.object({
     type: z.literal('complete-welcome'),
     themeId: AnyThemeIdSchema.nullable(),

@@ -11,6 +11,8 @@ export const STORAGE_KEYS = {
   sites: 'joevix:sites',
   /** Local watermark for the newest synced theme snapshot (FR-42). */
   sync: 'joevix:sync',
+  /** Local diagnostic ring buffer; ignored by store-change listeners (A09). */
+  log: 'joevix:log',
 } as const;
 
 export const BUILTIN_THEME_IDS = [

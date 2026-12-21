@@ -22,6 +22,11 @@ All notable changes to Joevix are documented here. The format follows
   snapshot exceeds the per-item quota, themes stay local with a notice. Importing a backup never
   enables sync, and **Delete all my data** removes the synced copy too.
 
+- **Diagnostic log (A09):** A local ring buffer keeps the last 100 adapter-detection,
+  apply/injection, storage, and quota events from the last 30 days. Events store only the kind,
+  timestamp, page origin, and adapter id — never page text. Options → Data and privacy exports
+  the log as JSON or plain text and can clear it; **Delete all my data** clears it too.
+
 ## [1.0.6] - 2026-12-20
 
 ### Security

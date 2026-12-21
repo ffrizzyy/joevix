@@ -30,8 +30,6 @@ The full specification is in [`joevix-extension-spec.md`](./joevix-extension-spe
 
 Known gaps in this build:
 
-- The persistent A09 diagnostic ring buffer is deferred; **Copy diagnostics** is the on-demand
-  troubleshooting path.
 - The automated accessibility suite passes, but human usability sessions and a manual
   screen-reader pass are still release-checklist items (see `docs/testing.md` and
   `docs/release-1.0.md`).
@@ -41,6 +39,9 @@ Known gaps in this build:
 - **Layout presets (FR-24)** and **spacing density (FR-25)** in the popup and Options → Sites.
 - **Optional theme sync (FR-42)** in Options → Data and privacy: off by default, custom themes
   only via the browser's sync storage, with local fallback and notice when sync is unavailable.
+- **Diagnostic log (A09)** in Options → Data and privacy: a local 100-event, 30-day ring buffer
+  of adapter detection and failure events (kind, time, origin, and adapter id only) with JSON
+  and text export plus a clear button.
 
 M8 shipped the 1.0.0 release: Trusted Types on extension pages, manifest policy checks, CodeQL
 and Dependabot, a release packaging script with SHA-256 checksums, a security E2E suite, and the
@@ -122,6 +123,11 @@ Shortcuts). A site must be enabled and have host access before a shortcut can ac
 **Copy diagnostics** in the popup footer copies a short text report: extension version, site,
 adapter id and version, how many sections were found, and the labels of missing sections. It
 contains no page text and makes no request.
+
+Joevix also keeps a local diagnostic log: the last 100 adapter-detection, apply/injection,
+storage, and quota events from 30 days, with event kind, timestamp, page origin, and adapter id
+only. Export it as JSON or plain text, or clear it, under Options → Data and privacy. **Delete
+all my data** clears it too.
 
 ## How it works
 
